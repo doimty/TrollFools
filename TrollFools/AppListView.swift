@@ -21,6 +21,7 @@ struct AppListView: View {
 
     @State var selectorOpenedURL: URLIdentifiable? = nil
     @State var selectedIndex: String? = nil
+    @State private var scopeCrossfade = ScopeCrossfade()
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -154,7 +155,7 @@ struct AppListView: View {
                     }
                 }
                 .overlay(
-                    ScopeSwipeAnchor { delta in
+                    ScopeSwipeAnchor(crossfade: scopeCrossfade) { delta in
                         shiftScope(by: delta)
                     }
                     .allowsHitTesting(false)
@@ -205,6 +206,10 @@ struct AppListView: View {
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
+            .onReceive(appList.$activeScopeApps) { _ in
+                // Fires just before SwiftUI applies the new scope's rows, in the same commit.
+                scopeCrossfade.fireIfArmed()
+            }
             .onReceive(searchViewModel.$searchScopeIndex) {
                 appList.activeScope = Scope(rawValue: $0) ?? .all
             }
@@ -226,6 +231,7 @@ struct AppListView: View {
                         searchViewModel.searchScopeIndex = index
                     }
                     if let scope = Scope(rawValue: index), appList.activeScope != scope {
+                        scopeCrossfade.arm()
                         Self.withoutAnimation { appList.activeScope = scope }
                     }
                 }
@@ -421,7 +427,8 @@ struct AppListView: View {
     var favoritesSection: some View {
         if !appList.favoriteApps.isEmpty {
             Section {
-                ForEach(Array(appList.favoriteApps.enumerated()), id: \.element.bid) { index, app in
+                // Own ids, so a favorite never shares identity with its row in the ★ or A-Z sections.
+                ForEach(Array(appList.favoriteApps.enumerated()), id: \.element.favoriteRowID) { index, app in
                     appNavigationLink(app)
                         .id("FavoriteApp-\(app.bid)")
                         .cardRow(index: index, count: appList.favoriteApps.count)
@@ -562,6 +569,7 @@ struct AppListView: View {
             searchViewModel.searchScopeIndex = next.index
         }
         if appList.activeScope != next.scope {
+            scopeCrossfade.arm()
             Self.withoutAnimation { appList.activeScope = next.scope }
         }
     }
@@ -584,6 +592,32 @@ struct AppListView: View {
                 .padding(.horizontal, 16)
         }
     }
+}
+
+/// Native-style scope switch: the whole list cross-dissolves (~0.2s) like a system
+/// segmented switch. Rows never move, so nothing flies between sections.
+private final class ScopeCrossfade {
+    weak var coordinator: ScopeSwipeAnchor.Coordinator?
+    private var isArmed = false
+
+    func arm() {
+        isArmed = true
+    }
+
+    func fireIfArmed() {
+        guard isArmed else { return }
+        isArmed = false
+        guard let layer = coordinator?.scrollView?.layer else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(fade, forKey: "scopeCrossfade")
+    }
+}
+
+private extension App {
+    var favoriteRowID: String { "favorite-" + bid }
 }
 
 struct URLIdentifiable: Identifiable {
@@ -732,6 +766,7 @@ private final class ScopeSwipeGestureRecognizer: UIGestureRecognizer {
 /// Attaches a horizontal pan to the app list so a swipe anywhere on the list
 /// changes the scope bar. Vertical scrolling and row swipe actions stay intact.
 private struct ScopeSwipeAnchor: UIViewRepresentable {
+    var crossfade: ScopeCrossfade
     var onShift: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -746,6 +781,7 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: AnchorView, context: Context) {
         context.coordinator.onShift = onShift
+        crossfade.coordinator = context.coordinator
         uiView.coordinator = context.coordinator
         uiView.attachIfPossible()
     }
@@ -788,7 +824,7 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var onShift: ((Int) -> Void)?
 
-        private weak var scrollView: UIScrollView?
+        private(set) weak var scrollView: UIScrollView?
         private var pan: ScopeSwipeGestureRecognizer?
         private var lockedOffsetY: CGFloat?
         private var lockedHorizontal = false
