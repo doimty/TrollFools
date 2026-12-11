@@ -239,10 +239,6 @@ struct AppListView: View {
 
     var listView: some View {
         List {
-            Section {
-                scopeRow
-            }
-
             topSection
 
             favoritesSection
@@ -251,7 +247,6 @@ struct AppListView: View {
         }
         .animation(.easeOut, value: combines(
             appList.isRebuildNeeded,
-            appList.activeScope,
             appList.filter,
             appList.unsupportedCount,
             appList.favoriteBids
@@ -352,14 +347,12 @@ struct AppListView: View {
 
     var topSection: some View {
         Section {
+            scopeRow
+
             if showsRebuildButton {
                 rebuildButton
                     .cardRow(.single)
                     .transition(.opacity)
-            }
-        } header: {
-            if showsRebuildButton {
-                Text("")
             }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {

@@ -399,9 +399,8 @@ struct CapsuleSegmentedControl: View {
                 Button {
                     guard selection != index else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        selection = index
-                    }
+                    // No withAnimation here: it would also animate the whole list swap and flash.
+                    selection = index
                 } label: {
                     Text(title)
                         .font(.system(size: 14, weight: selection == index ? .semibold : .regular))
@@ -427,5 +426,6 @@ struct CapsuleSegmentedControl: View {
         }
         .padding(3)
         .background(Capsule(style: .continuous).fill(Color(.tertiarySystemFill)))
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selection)
     }
 }
