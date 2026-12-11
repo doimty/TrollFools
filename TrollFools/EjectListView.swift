@@ -184,32 +184,33 @@ struct EjectListView: View {
             // One card for every plug-in, on and off together, in the list's own order,
             // so a toggle never moves a row between groups.
             if !ejectList.filteredPlugIns.isEmpty {
+                // Actions sit in the plug-in section itself, so the gap above them is
+                // 12pt like every other gap here instead of the system section spacing.
                 Section {
                     ForEach(Array(ejectList.filteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
                         deletablePlugInCell(plugIn)
                             .cardRow(index: index, count: ejectList.filteredPlugIns.count)
+                            .hidesBottomSeparator(shouldShowActions && index == ejectList.filteredPlugIns.count - 1)
                     }
                     .onDelete { deletePlugIns(ejectList.filteredPlugIns, at: $0) }
+
+                    if shouldShowActions {
+                        actionTiles
+                            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 0))
+                            .listRowBackground(Color.clear)
+                            .plainListRow()
+
+                        deleteAllButton
+                            .buttonStyle(PlainButtonStyle())
+                            .disabled(shouldDisableActions)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 0))
+                            .listRowBackground(Color.clear)
+                            .plainListRow()
+                    }
                 } header: {
                     paddedHeaderFooterText(NSLocalizedString("Injected Plug-Ins", comment: ""))
-                }
-            }
-
-            if shouldShowActions {
-                Section {
-                    actionTiles
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .plainListRow()
-
-                    deleteAllButton
-                        .buttonStyle(PlainButtonStyle())
-                        .disabled(shouldDisableActions)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 4, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .plainListRow()
                 } footer: {
-                    if ejectList.app.isFromTroll {
+                    if shouldShowActions && ejectList.app.isFromTroll {
                         paddedHeaderFooterText(NSLocalizedString("Some plug-ins were not injected by TrollFools, please eject them with caution.", comment: ""))
                     }
                 }
@@ -255,7 +256,7 @@ struct EjectListView: View {
 
     /// Four equal tiles in one row, separate from the destructive Eject All capsule below.
     var actionTiles: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             restoreButton
                 .disabled(shouldDisableActions || !canRestoreLastEnabled)
             shareEnabledControl
@@ -906,6 +907,15 @@ struct EjectListView: View {
 
 extension View {
     @ViewBuilder
+    fileprivate func hidesBottomSeparator(_ hidden: Bool) -> some View {
+        if #available(iOS 15, *) {
+            self.listRowSeparator(hidden ? .hidden : .automatic, edges: .bottom)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
     fileprivate func plainListRow() -> some View {
         if #available(iOS 15, *) {
             self.listRowSeparator(.hidden)
@@ -986,10 +996,10 @@ private struct ActionTileButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundColor(isEnabled ? .accentColor : Color(.tertiaryLabel))
                 .background(
-                    RoundedRectangle(cornerRadius: OneUICorner.inner + 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: OneUICorner.tile, style: .continuous)
                         .fill(Color(.secondarySystemGroupedBackground))
                 )
-                .contentShape(RoundedRectangle(cornerRadius: OneUICorner.inner + 4, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: OneUICorner.tile, style: .continuous))
                 .opacity(configuration.isPressed ? 0.6 : 1)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
