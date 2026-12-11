@@ -228,3 +228,62 @@ struct AppListCell: View {
         appList.openInFilza(app.url)
     }
 }
+
+// MARK: - House-style card rows (radius 24, continuous)
+
+/// Where a row sits inside its grouped section.
+enum CardRowPosition {
+    case single, first, middle, last
+
+    init(index: Int, count: Int) {
+        if count <= 1 {
+            self = .single
+        } else if index == 0 {
+            self = .first
+        } else if index == count - 1 {
+            self = .last
+        } else {
+            self = .middle
+        }
+    }
+
+    var corners: UIRectCorner {
+        switch self {
+        case .single: return .allCorners
+        case .first: return [.topLeft, .topRight]
+        case .middle: return []
+        case .last: return [.bottomLeft, .bottomRight]
+        }
+    }
+}
+
+/// Rounds only the given corners; UIBezierPath uses continuous (squircle-like) curves.
+struct CardRowShape: Shape {
+    static let radius: CGFloat = 24
+
+    var corners: UIRectCorner
+
+    func path(in rect: CGRect) -> Path {
+        guard !corners.isEmpty else { return Path(rect) }
+        return Path(UIBezierPath(
+            roundedRect: rect,
+            byRoundingCorners: corners,
+            cornerRadii: CGSize(width: Self.radius, height: Self.radius)
+        ).cgPath)
+    }
+}
+
+extension View {
+    /// Draws the grouped-list row background with 24pt continuous corners at the section ends.
+    /// The system clips sections at a smaller radius, so the larger radius drawn here is what shows.
+    func cardRow(_ position: CardRowPosition) -> some View {
+        listRowBackground(
+            CardRowShape(corners: position.corners)
+                .fill(Color(UIColor.secondarySystemGroupedBackground))
+        )
+    }
+
+    func cardRow(index: Int, count: Int) -> some View {
+        cardRow(CardRowPosition(index: index, count: count))
+    }
+}
