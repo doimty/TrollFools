@@ -53,7 +53,7 @@ final class AppListModel: ObservableObject {
     var isSelectorMode: Bool { selectorURL != nil }
 
     @Published var filter = FilterOptions()
-    @Published var activeScope: Scope = .all
+    @Published private(set) var activeScope: Scope = .all
     @Published var activeScopeApps: OrderedDictionary<String, [App]> = [:]
     @Published private(set) var favoriteBids: [String] = []
     @Published private(set) var favoriteApps: [App] = []
@@ -82,18 +82,6 @@ final class AppListModel: ObservableObject {
         self.selectorURL = selectorURL
         favoriteBids = UserDefaults.standard.stringArray(forKey: Self.favoriteBidsStorageKey) ?? []
         reload()
-
-        // Scope changes used to share the search-field throttle, so the scope bar
-        // waited half a second. Refresh on the next common-mode turn instead:
-        // that still runs while the list is tracking, and it stays off the
-        // highlight's current turn.
-        $activeScope
-            .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] _ in
-                self?.schedulePerformFilter()
-            }
-            .store(in: &cancellables)
 
         $filter
             .removeDuplicates()
@@ -133,9 +121,12 @@ final class AppListModel: ObservableObject {
         performFilter()
     }
 
-    /// Coalesces scope-driven rebuilds onto the common run-loop modes.
-    /// `DispatchQueue.main` does not drain during scroll tracking, which held
-    /// the new scope until the finger lifted.
+    func setScope(_ scope: Scope) {
+        activeScope = scope
+        performFilter()
+    }
+
+    /// Coalesces app status changes onto the common run-loop modes.
     func schedulePerformFilter() {
         guard !isFilterScheduled else { return }
         isFilterScheduled = true

@@ -399,7 +399,6 @@ struct CapsuleSegmentedControl: View {
                 Button {
                     guard selection != index else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
-                    // No withAnimation here: it would also animate the whole list swap and flash.
                     selection = index
                 } label: {
                     Text(title)
@@ -427,5 +426,9 @@ struct CapsuleSegmentedControl: View {
         .padding(3)
         .background(Capsule(style: .continuous).fill(Color(.tertiarySystemFill)))
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selection)
+        .transaction { transaction in
+            // Restore the capsule's local spring during the unanimated list update.
+            transaction.disablesAnimations = false
+        }
     }
 }
