@@ -347,7 +347,6 @@
 "%ld Turned Off" = "%ld 个未开启";
 
 /* No comment provided by engineer. */
-"Turned Off" = "未开启";
 
 /* No comment provided by engineer. */
 "Share Enabled packs only plug-ins that are on. The share button above packs every plug-in." = "「分享在用」只打包当前开着的插件。右上角的分享图标打包全部。";
