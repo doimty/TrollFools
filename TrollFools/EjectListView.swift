@@ -203,6 +203,7 @@ struct EjectListView: View {
             if enabledFilteredPlugIns.isEmpty && disabledFilteredPlugIns.isEmpty {
                 Section {
                     EmptyView()
+                        .cardRow(.single)
                 } header: {
                     paddedHeaderFooterText(NSLocalizedString("No Injected Plug-Ins", comment: ""))
                 }
@@ -210,8 +211,9 @@ struct EjectListView: View {
 
             if !enabledFilteredPlugIns.isEmpty {
                 Section {
-                    ForEach(enabledFilteredPlugIns) {
-                        deletablePlugInCell($0)
+                    ForEach(Array(enabledFilteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
+                        deletablePlugInCell(plugIn)
+                            .cardRow(index: index, count: enabledFilteredPlugIns.count)
                     }
                     .onDelete { deletePlugIns(enabledFilteredPlugIns, at: $0) }
                 } header: {
@@ -244,6 +246,7 @@ struct EjectListView: View {
                             .foregroundColor((enabledPlugIns.isEmpty || shouldDisableActions) ? .secondary : .accentColor)
                     }
                     .plainListRow()
+                    .cardRow(.first)
 
                     actionPair {
                         enableAllButton
@@ -255,11 +258,13 @@ struct EjectListView: View {
                             .foregroundColor(shouldDisableActions ? .secondary : .accentColor)
                     }
                     .plainListRow()
+                    .cardRow(.middle)
 
                     deleteAllButton
                         .disabled(shouldDisableActions)
                         .foregroundColor(shouldDisableActions ? .secondary : Color(.systemRed))
                         .plainListRow()
+                        .cardRow(.last)
                 } footer: {
                     if ejectList.app.isFromTroll {
                         paddedHeaderFooterText(NSLocalizedString("Some plug-ins were not injected by TrollFools, please eject them with caution.", comment: ""))
@@ -628,8 +633,9 @@ struct EjectListView: View {
         disabledPlugInsDisclosure
 
         if showsDisabledPlugIns {
-            ForEach(disabledFilteredPlugIns) {
-                deletablePlugInCell($0)
+            ForEach(Array(disabledFilteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
+                deletablePlugInCell(plugIn)
+                    .cardRow(index: index + 1, count: disabledFilteredPlugIns.count + 1)
             }
             .onDelete { deletePlugIns(disabledFilteredPlugIns, at: $0) }
         }
@@ -656,6 +662,7 @@ struct EjectListView: View {
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(!ejectList.filter.searchKeyword.isEmpty)
+        .cardRow(showsDisabledPlugIns ? .first : .single)
     }
 
     private func deletePlugIns(_ plugIns: [InjectedPlugIn], at offsets: IndexSet) {

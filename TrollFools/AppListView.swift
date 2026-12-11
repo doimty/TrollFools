@@ -343,16 +343,18 @@ struct AppListView: View {
 
     var topSection: some View {
         Section {
-            if AppListModel.hasTrollStore && appList.isRebuildNeeded {
+            if showsRebuildButton {
                 rebuildButton
+                    .cardRow(showsGlobalInjectionRow ? .first : .single)
                     .transition(.opacity)
             }
-            if !appList.isSelectorMode && !appList.filter.isSearching && !appList.appsWithPlugIns.isEmpty {
+            if showsGlobalInjectionRow {
                 globalInjectionRow
+                    .cardRow(showsRebuildButton ? .last : .single)
                     .transition(.opacity)
             }
         } header: {
-            if AppListModel.hasTrollStore && appList.isRebuildNeeded {
+            if showsRebuildButton {
                 Text("")
             }
         } footer: {
@@ -375,6 +377,14 @@ struct AppListView: View {
             }
         }
         .id("TopSection")
+    }
+
+    private var showsRebuildButton: Bool {
+        AppListModel.hasTrollStore && appList.isRebuildNeeded
+    }
+
+    private var showsGlobalInjectionRow: Bool {
+        !appList.isSelectorMode && !appList.filter.isSearching && !appList.appsWithPlugIns.isEmpty
     }
 
     var rebuildButton: some View {
@@ -415,9 +425,10 @@ struct AppListView: View {
     var favoritesSection: some View {
         if !appList.favoriteApps.isEmpty {
             Section {
-                ForEach(appList.favoriteApps, id: \.bid) { app in
+                ForEach(Array(appList.favoriteApps.enumerated()), id: \.element.bid) { index, app in
                     appNavigationLink(app)
                         .id("FavoriteApp-\(app.bid)")
+                        .cardRow(index: index, count: appList.favoriteApps.count)
                 }
             } header: {
                 paddedHeaderFooterText(NSLocalizedString("Favorites", comment: ""))
@@ -451,10 +462,13 @@ struct AppListView: View {
     }
 
     func appSection(forKey sectionKey: String) -> some View {
-        Section {
-            ForEach(appList.activeScopeApps[sectionKey] ?? [], id: \.bid) { app in
+        let apps = appList.activeScopeApps[sectionKey] ?? []
+
+        return Section {
+            ForEach(Array(apps.enumerated()), id: \.element.bid) { index, app in
                 appNavigationLink(app)
                     .id("App-\(app.bid)")
+                    .cardRow(index: index, count: apps.count)
             }
         } header: {
             if sectionKey == "_" {
