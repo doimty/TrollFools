@@ -21,8 +21,6 @@ struct AppListView: View {
 
     @State var selectorOpenedURL: URLIdentifiable? = nil
     @State var selectedIndex: String? = nil
-    @State private var scopeListTransition = ScopeListTransition()
-    @State private var scopeChangeCount = 0
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -155,6 +153,13 @@ struct AppListView: View {
                         .accessibilityHidden(true)
                     }
                 }
+                .overlay(
+                    ScopeSwipeAnchor { delta in
+                        shiftScope(by: delta)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                )
                 .onChange(of: selectedIndex) { index in
                     if let index {
                         reader.scrollTo("AppSection-\(index)", anchor: .center)
@@ -200,6 +205,9 @@ struct AppListView: View {
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
+            .onReceive(searchViewModel.$searchScopeIndex) {
+                appList.activeScope = Scope(rawValue: $0) ?? .all
+            }
             .floatingSearch(
                 text: $searchViewModel.searchKeyword,
                 placeholder: appList.filter.showPatchedOnly
@@ -214,8 +222,12 @@ struct AppListView: View {
             selection: Binding(
                 get: { appList.activeScope.rawValue },
                 set: { index in
-                    guard let scope = Scope(rawValue: index) else { return }
-                    changeScope(to: scope, forward: index > appList.activeScope.rawValue)
+                    if searchViewModel.searchScopeIndex != index {
+                        searchViewModel.searchScopeIndex = index
+                    }
+                    if let scope = Scope(rawValue: index), appList.activeScope != scope {
+                        Self.withoutAnimation { appList.activeScope = scope }
+                    }
                 }
             ),
             titles: Scope.allCases.map { $0.localizedShortName }
@@ -239,16 +251,6 @@ struct AppListView: View {
             appList.favoriteBids
         ))
         .listStyle(.insetGrouped)
-        .overlay(
-            ScopeSwipeAnchor(scopeListTransition: scopeListTransition) { delta in
-                shiftScope(by: delta)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        )
-        .onChange(of: scopeChangeCount) { _ in
-            scopeListTransition.reveal()
-        }
         .navigationTitle(appList.isSelectorMode ?
             NSLocalizedString("Select Application to Inject", comment: "") :
             NSLocalizedString("TrollFools", comment: "")
@@ -539,30 +541,36 @@ struct AppListView: View {
 
     private static let scopeChangeFeedback = UISelectionFeedbackGenerator()
 
-    /// Moves the scope bar by one segment, wrapping past either end.
-    private func shiftScope(by delta: Int) {
+    /// Index the scope bar would land on after moving by `delta`, wrapping at both ends.
+    /// A negative delta goes to the previous scope.
+    private func scopeIndex(shiftingBy delta: Int) -> (index: Int, scope: Scope)? {
         let scopes = Scope.allCases
         let count = scopes.count
-        guard let current = scopes.firstIndex(of: appList.activeScope) else { return }
-        let next = scopes[(current + delta % count + count) % count]
-        guard next != appList.activeScope else { return }
+        guard count > 1, let current = scopes.firstIndex(of: appList.activeScope) else { return nil }
+        let next = (current + delta % count + count) % count
+        guard let scope = Scope(rawValue: next) else { return nil }
+        return (next, scope)
+    }
 
+    /// Moves the scope bar by one segment, wrapping past either end.
+    private func shiftScope(by delta: Int) {
+        guard let next = scopeIndex(shiftingBy: delta) else { return }
         let feedback = Self.scopeChangeFeedback
         feedback.selectionChanged()
         feedback.prepare()
-        changeScope(to: next, forward: delta > 0)
+        if searchViewModel.searchScopeIndex != next.index {
+            searchViewModel.searchScopeIndex = next.index
+        }
+        if appList.activeScope != next.scope {
+            Self.withoutAnimation { appList.activeScope = next.scope }
+        }
     }
 
-    private func changeScope(to scope: Scope, forward: Bool) {
-        guard scope != appList.activeScope else { return }
-        scopeListTransition.capture(forward: forward)
-
-        var transaction = Transaction(animation: nil)
+    /// Scope switches swap the whole list; animating that makes the pinned card fly around.
+    private static func withoutAnimation(_ body: () -> Void) {
+        var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            appList.setScope(scope)
-            scopeChangeCount &+= 1
-        }
+        withTransaction(transaction, body)
     }
 
     @ViewBuilder
@@ -574,77 +582,6 @@ struct AppListView: View {
             Text(content)
                 .font(.footnote)
                 .padding(.horizontal, 16)
-        }
-    }
-}
-
-/// Keeps the old rows and their card backgrounds in one image until the new list is laid out,
-/// then slides and fades that image away, so rows never animate between sections.
-private final class ScopeListTransition {
-    weak var anchor: ScopeSwipeAnchor.AnchorView?
-
-    private var pending: (clip: UIView, snapshot: UIView, offset: CGFloat)?
-
-    func capture(forward: Bool) {
-        pending?.clip.removeFromSuperview()
-        pending = nil
-
-        guard let anchor, let list = anchor.coordinator?.scrollView,
-              let window = anchor.window, list.window === window
-        else { return }
-
-        let listFrame = list.convert(list.bounds, to: anchor)
-        var viewport = listFrame.intersection(anchor.bounds)
-        guard !viewport.isEmpty else { return }
-
-        // The first row is the scope picker. Leave it live so the thumb can slide.
-        let firstRow = IndexPath(item: 0, section: 0)
-        let pickerCell: UIView?
-        if let table = list as? UITableView {
-            pickerCell = table.cellForRow(at: firstRow)
-        } else {
-            pickerCell = (list as? UICollectionView)?.cellForItem(at: firstRow)
-        }
-        if let pickerCell {
-            let pickerBottom = pickerCell.convert(pickerCell.bounds, to: anchor).maxY
-            let top = min(viewport.maxY, max(viewport.minY, pickerBottom))
-            viewport.size.height = viewport.maxY - top
-            viewport.origin.y = top
-        }
-
-        guard !viewport.isEmpty, let snapshot = list.snapshotView(afterScreenUpdates: false) else { return }
-        let clip = UIView(frame: viewport)
-        clip.clipsToBounds = true
-        clip.isUserInteractionEnabled = false
-        clip.accessibilityElementsHidden = true
-        snapshot.frame = listFrame.offsetBy(dx: -viewport.minX, dy: -viewport.minY)
-        snapshot.backgroundColor = .systemGroupedBackground
-        clip.addSubview(snapshot)
-        // Let any outgoing snapshot already on screen finish fading above this one.
-        anchor.insertSubview(clip, at: 0)
-
-        let forwardOffset: CGFloat = list.effectiveUserInterfaceLayoutDirection == .rightToLeft ? 18 : -18
-        let offset = forward ? forwardOffset : -forwardOffset
-        pending = (clip, snapshot, UIAccessibility.isReduceMotionEnabled ? 0 : offset)
-    }
-
-    func reveal() {
-        guard let pending else { return }
-        self.pending = nil
-
-        // Wait for SwiftUI's list update to finish, including during scroll tracking.
-        RunLoop.main.perform(inModes: [.common]) { [weak anchor] in
-            anchor?.coordinator?.scrollView?.layoutIfNeeded()
-            UIView.animate(
-                withDuration: 0.22,
-                delay: 0,
-                options: [.curveEaseOut, .allowUserInteraction],
-                animations: {
-                    pending.snapshot.alpha = 0
-                    pending.snapshot.transform = CGAffineTransform(translationX: pending.offset, y: 0)
-                },
-                completion: { _ in pending.clip.removeFromSuperview() }
-            )
         }
     }
 }
@@ -795,7 +732,6 @@ private final class ScopeSwipeGestureRecognizer: UIGestureRecognizer {
 /// Attaches a horizontal pan to the app list so a swipe anywhere on the list
 /// changes the scope bar. Vertical scrolling and row swipe actions stay intact.
 private struct ScopeSwipeAnchor: UIViewRepresentable {
-    var scopeListTransition: ScopeListTransition
     var onShift: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -809,7 +745,6 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: AnchorView, context: Context) {
-        scopeListTransition.anchor = uiView
         context.coordinator.onShift = onShift
         uiView.coordinator = context.coordinator
         uiView.attachIfPossible()
@@ -853,7 +788,7 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var onShift: ((Int) -> Void)?
 
-        private(set) weak var scrollView: UIScrollView?
+        private weak var scrollView: UIScrollView?
         private var pan: ScopeSwipeGestureRecognizer?
         private var lockedOffsetY: CGFloat?
         private var lockedHorizontal = false
