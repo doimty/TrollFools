@@ -39,11 +39,12 @@ struct AppListCell: View {
                 Image(uiImage: app.alternateIcon ?? app.icon ?? UIImage())
                     .resizable()
                     .frame(width: 32, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 7.2, style: .continuous))
             } else {
                 Image(uiImage: app.alternateIcon ?? app.icon ?? UIImage())
                     .resizable()
                     .frame(width: 32, height: 32)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 7.2, style: .continuous))
             }
 
             VStack(alignment: .leading, spacing: 2) {
