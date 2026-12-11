@@ -161,41 +161,15 @@ struct EjectListView: View {
         }
     }
 
-    @ViewBuilder
     var searchableListView: some View {
-        if #available(iOS 15, *) {
-            ejectListView
-                .onViewWillAppear { viewController in
-                    viewControllerHost.viewController = viewController
-                }
-                .searchable(
-                    text: $ejectList.filter.searchKeyword,
-                    placement: .automatic,
-                    prompt: NSLocalizedString("Search…", comment: "")
-                )
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled(true)
-        } else {
-            ejectListView
-                .onReceive(searchViewModel.$searchKeyword) {
-                    ejectList.filter.searchKeyword = $0
-                }
-                .introspect(.viewController, on: .iOS(.v14)) { viewController in
-                    viewController.navigationItem.hidesSearchBarWhenScrolling = true
-                    viewControllerHost.viewController = viewController
-                    if searchViewModel.searchController == nil {
-                        viewController.navigationItem.searchController = {
-                            let searchController = UISearchController(searchResultsController: nil)
-                            searchController.searchResultsUpdater = searchViewModel
-                            searchController.obscuresBackgroundDuringPresentation = false
-                            searchController.hidesNavigationBarDuringPresentation = true
-                            searchController.searchBar.placeholder = NSLocalizedString("Search…", comment: "")
-                            return searchController
-                        }()
-                        searchViewModel.searchController = viewController.navigationItem.searchController
-                    }
-                }
-        }
+        ejectListView
+            .onViewWillAppear { viewController in
+                viewControllerHost.viewController = viewController
+            }
+            .floatingSearch(
+                text: $ejectList.filter.searchKeyword,
+                placeholder: NSLocalizedString("Search…", comment: "")
+            )
     }
 
     var ejectListView: some View {
@@ -237,34 +211,17 @@ struct EjectListView: View {
 
             if shouldShowActions {
                 Section {
-                    actionPair {
-                        restoreButton
-                            .disabled(shouldDisableActions || !canRestoreLastEnabled)
-                            .foregroundColor((shouldDisableActions || !canRestoreLastEnabled) ? .secondary : .accentColor)
-                    } trailing: {
-                        shareEnabledControl
-                            .foregroundColor((enabledPlugIns.isEmpty || shouldDisableActions) ? .secondary : .accentColor)
-                    }
-                    .plainListRow()
-                    .cardRow(.first)
-
-                    actionPair {
-                        enableAllButton
-                            .disabled(shouldDisableActions || !ejectList.isOkToEnableAll)
-                            .foregroundColor(shouldDisableActions ? .secondary : .accentColor)
-                    } trailing: {
-                        disableAllButton
-                            .disabled(shouldDisableActions || !ejectList.isOkToDisableAll)
-                            .foregroundColor(shouldDisableActions ? .secondary : .accentColor)
-                    }
-                    .plainListRow()
-                    .cardRow(.middle)
+                    actionTiles
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .plainListRow()
 
                     deleteAllButton
+                        .buttonStyle(PlainButtonStyle())
                         .disabled(shouldDisableActions)
-                        .foregroundColor(shouldDisableActions ? .secondary : Color(.systemRed))
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
                         .plainListRow()
-                        .cardRow(.last)
                 } footer: {
                     if ejectList.app.isFromTroll {
                         paddedHeaderFooterText(NSLocalizedString("Some plug-ins were not injected by TrollFools, please eject them with caution.", comment: ""))
@@ -311,38 +268,29 @@ struct EjectListView: View {
         }
     }
 
-    private func actionPair<Leading: View, Trailing: View>(
-        @ViewBuilder leading: () -> Leading,
-        @ViewBuilder trailing: () -> Trailing
-    ) -> some View {
-        HStack(spacing: 12) {
-            leading()
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-
-            trailing()
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+    /// Four equal tiles in one row, separate from the destructive Eject All capsule below.
+    var actionTiles: some View {
+        HStack(spacing: 10) {
+            restoreButton
+                .disabled(shouldDisableActions || !canRestoreLastEnabled)
+            shareEnabledControl
+            enableAllButton
+                .disabled(shouldDisableActions || !ejectList.isOkToEnableAll)
+            disableAllButton
+                .disabled(shouldDisableActions || !ejectList.isOkToDisableAll)
         }
-        .buttonStyle(BorderlessButtonStyle())
+        .buttonStyle(ActionTileButtonStyle())
     }
 
     var restoreButton: some View {
         Button {
             restoreLastEnabled()
         } label: {
-            HStack {
-                Label(NSLocalizedString("Restore Last Enabled", comment: ""), systemImage: "arrow.counterclockwise")
-
-                Spacer()
-
-                if isEnablingAll {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle())
-                }
-            }
+            ActionTileLabel(
+                title: NSLocalizedString("Restore", comment: ""),
+                systemImage: "arrow.counterclockwise",
+                isBusy: isEnablingAll
+            )
         }
     }
 
@@ -355,17 +303,11 @@ struct EjectListView: View {
     }
 
     var enableAllButtonLabel: some View {
-        HStack {
-            Label(NSLocalizedString("Enable All", comment: ""), systemImage: "square.stack.3d.up")
-
-            Spacer()
-
-            if isEnablingAll {
-                ProgressView()
-                    .progressViewStyle(CircularProgressViewStyle())
-                    .transition(.opacity)
-            }
-        }
+        ActionTileLabel(
+            title: NSLocalizedString("Enable All", comment: ""),
+            systemImage: "square.stack.3d.up",
+            isBusy: isEnablingAll
+        )
     }
 
     var disableAllButton: some View {
@@ -377,17 +319,11 @@ struct EjectListView: View {
     }
 
     var disableAllButtonLabel: some View {
-        HStack {
-            Label(NSLocalizedString("Disable All", comment: ""), systemImage: "square.stack.3d.up.slash")
-
-            Spacer()
-
-            if isDisablingAll {
-                ProgressView()
-                    .progressViewStyle(CircularProgressViewStyle())
-                    .transition(.opacity)
-            }
-        }
+        ActionTileLabel(
+            title: NSLocalizedString("Disable All", comment: ""),
+            systemImage: "square.stack.3d.up.slash",
+            isBusy: isDisablingAll
+        )
     }
 
     var deleteAllButton: some View {
@@ -407,20 +343,22 @@ struct EjectListView: View {
     }
 
     var deleteAllButtonLabel: some View {
-        ZStack {
-            Label(NSLocalizedString("Eject All", comment: ""), systemImage: "eject")
-
+        HStack(spacing: 8) {
             if isDeletingAll {
-                HStack {
-                    Spacer()
-
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle())
-                        .transition(.opacity)
-                }
+                ProgressView()
+                    .progressViewStyle(CircularProgressViewStyle(tint: Color(.systemRed)))
+                    .transition(.opacity)
+            } else {
+                Image(systemName: "eject")
             }
+            Text(NSLocalizedString("Eject All", comment: ""))
         }
+        .font(.body.weight(.semibold))
+        .foregroundColor(Color(.systemRed).opacity(shouldDisableActions ? 0.4 : 1))
         .frame(maxWidth: .infinity)
+        .frame(height: 50)
+        .background(Capsule(style: .continuous).fill(Color(.systemRed).opacity(0.12)))
+        .contentShape(Capsule())
     }
 
     private var enabledPlugIns: [InjectedPlugIn] {
@@ -457,14 +395,22 @@ struct EjectListView: View {
                     )
                 )
             ) {
-                Label(NSLocalizedString("Share Enabled", comment: ""), systemImage: "square.and.arrow.up")
+                ActionTileLabel(
+                    title: NSLocalizedString("Share", comment: ""),
+                    systemImage: "square.and.arrow.up",
+                    isBusy: false
+                )
             }
             .disabled(enabledPlugIns.isEmpty || shouldDisableActions)
         } else {
             Button {
                 exportEnabled()
             } label: {
-                Label(NSLocalizedString("Share Enabled", comment: ""), systemImage: "square.and.arrow.up")
+                ActionTileLabel(
+                    title: NSLocalizedString("Share", comment: ""),
+                    systemImage: "square.and.arrow.up",
+                    isBusy: isExportingAll
+                )
             }
             .disabled(enabledPlugIns.isEmpty || shouldDisableActions || isExportingAll)
         }
@@ -1057,6 +1003,60 @@ private struct CompressedFileRepresentation: Transferable {
             try fileMgr.zipItem(at: exportURL, to: zipURL, shouldKeepParent: false)
 
             return SentTransferredFile(zipURL)
+        }
+    }
+}
+
+/// Icon over a short caption, used inside an action tile.
+private struct ActionTileLabel: View {
+    let title: String
+    let systemImage: String
+    let isBusy: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                if isBusy {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle())
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 19, weight: .medium))
+                }
+            }
+            .frame(height: 24)
+
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+    }
+}
+
+/// One UI tile: card background, large continuous corners, accent tint, dims when disabled.
+private struct ActionTileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ActionTile(configuration: configuration)
+    }
+
+    private struct ActionTile: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .foregroundColor(isEnabled ? .accentColor : Color(.tertiaryLabel))
+                .background(
+                    RoundedRectangle(cornerRadius: OneUICorner.inner + 4, style: .continuous)
+                        .fill(Color(.secondarySystemGroupedBackground))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: OneUICorner.inner + 4, style: .continuous))
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
         }
     }
 }

@@ -253,82 +253,6 @@ extension View {
     }
 }
 
-/// Capsule search field and scope bar, applied to UIKit search bars.
-enum OneUIChrome {
-    private static let styledTag = 0x0E1C
-
-    static func style(_ searchBar: UISearchBar) {
-        let field = searchBar.searchTextField
-        field.layer.cornerRadius = field.bounds.height > 0 ? field.bounds.height / 2 : 18
-        if #available(iOS 13, *) {
-            field.layer.cornerCurve = .continuous
-        }
-        field.clipsToBounds = true
-
-        if let segmented = firstSegmentedControl(in: searchBar) {
-            style(segmented)
-        }
-    }
-
-    static func style(_ segmented: UISegmentedControl) {
-        let height = segmented.bounds.height > 0 ? segmented.bounds.height : 32
-        segmented.layer.cornerRadius = height / 2
-        segmented.layer.cornerCurve = .continuous
-        segmented.clipsToBounds = true
-        guard segmented.tag != styledTag else { return }
-        segmented.tag = styledTag
-
-        segmented.backgroundColor = .tertiarySystemFill
-        let clear = UIImage()
-        let thumb = capsuleImage(
-            light: .white,
-            dark: UIColor(white: 0.39, alpha: 1),
-            height: height
-        )
-        segmented.setBackgroundImage(clear, for: .normal, barMetrics: .default)
-        segmented.setBackgroundImage(clear, for: .highlighted, barMetrics: .default)
-        segmented.setBackgroundImage(thumb, for: .selected, barMetrics: .default)
-        segmented.setBackgroundImage(thumb, for: [.selected, .highlighted], barMetrics: .default)
-        for left in [UIControl.State.normal, .selected, .highlighted] {
-            for right in [UIControl.State.normal, .selected, .highlighted] {
-                segmented.setDividerImage(clear, forLeftSegmentState: left, rightSegmentState: right, barMetrics: .default)
-            }
-        }
-        segmented.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 13, weight: .semibold)], for: .selected)
-        segmented.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 13, weight: .regular)], for: .normal)
-    }
-
-    private static func firstSegmentedControl(in view: UIView) -> UISegmentedControl? {
-        for subview in view.subviews {
-            if let segmented = subview as? UISegmentedControl { return segmented }
-            if let found = firstSegmentedControl(in: subview) { return found }
-        }
-        return nil
-    }
-
-    /// A resizable capsule with a 2pt inset, drawn separately for light and dark.
-    private static func capsuleImage(light: UIColor, dark: UIColor, height: CGFloat) -> UIImage {
-        let inset: CGFloat = 2
-        let size = CGSize(width: height + 2, height: height)
-        func draw(_ color: UIColor, _ style: UIUserInterfaceStyle) -> UIImage {
-            let format = UIGraphicsImageRendererFormat(for: UITraitCollection(userInterfaceStyle: style))
-            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-                let rect = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
-                color.setFill()
-                UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2).fill()
-            }
-        }
-        let cap = height / 2
-        let insets = UIEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
-        let asset = UIImageAsset()
-        asset.register(draw(light, .light).resizableImage(withCapInsets: insets),
-                       with: UITraitCollection(userInterfaceStyle: .light))
-        asset.register(draw(dark, .dark).resizableImage(withCapInsets: insets),
-                       with: UITraitCollection(userInterfaceStyle: .dark))
-        return asset.image(with: .current)
-    }
-}
-
 // MARK: - Card rows (One UI radius, continuous)
 
 /// Where a row sits inside its grouped section.
@@ -385,5 +309,123 @@ extension View {
 
     func cardRow(index: Int, count: Int) -> some View {
         cardRow(CardRowPosition(index: index, count: count))
+    }
+}
+
+// MARK: - Floating capsule search bar (same look as CocoaTop)
+
+private struct ThickMaterialBlur: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+    }
+
+    func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
+}
+
+/// 48pt capsule at the bottom of the screen: thick blur, hairline border, soft shadow.
+/// Placed in the bottom safe area, so it rises with the keyboard.
+struct FloatingSearchBar: View {
+    @Binding var text: String
+    var placeholder: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(.secondary)
+                .accessibilityHidden(true)
+
+            TextField(placeholder, text: $text)
+                .font(.system(size: 16))
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(Color(.tertiaryLabel))
+                }
+                .buttonStyle(PlainButtonStyle())
+                .accessibilityLabel(NSLocalizedString("Clear", comment: ""))
+            }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 14)
+        .frame(height: 48)
+        .background(ThickMaterialBlur().clipShape(Capsule(style: .continuous)))
+        .overlay(
+            Capsule(style: .continuous)
+                .stroke(Color(UIColor.separator.withAlphaComponent(0.25)), lineWidth: 1 / UIScreen.main.scale)
+        )
+        .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+}
+
+extension View {
+    /// Puts the floating search bar at the bottom; rows scroll out from under it.
+    @ViewBuilder
+    func floatingSearch(text: Binding<String>, placeholder: String, isHidden: Bool = false) -> some View {
+        if isHidden {
+            self
+        } else if #available(iOS 15, *) {
+            safeAreaInset(edge: .bottom, spacing: 0) {
+                FloatingSearchBar(text: text, placeholder: placeholder)
+            }
+        } else {
+            VStack(spacing: 0) {
+                self
+                FloatingSearchBar(text: text, placeholder: placeholder)
+            }
+        }
+    }
+}
+
+// MARK: - Capsule segmented control
+
+struct CapsuleSegmentedControl: View {
+    @Binding var selection: Int
+    var titles: [String]
+    @Namespace private var thumb
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                Button {
+                    guard selection != index else { return }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                        selection = index
+                    }
+                } label: {
+                    Text(title)
+                        .font(.system(size: 14, weight: selection == index ? .semibold : .regular))
+                        .foregroundColor(selection == index ? .primary : .secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(Group {
+                            if selection == index {
+                                Capsule(style: .continuous)
+                                    .fill(Color(UIColor { $0.userInterfaceStyle == .dark
+                                        ? UIColor(white: 0.39, alpha: 1) : .white }))
+                                    .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        })
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+                .accessibilityAddTraits(selection == index ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Capsule(style: .continuous).fill(Color(.tertiarySystemFill)))
     }
 }

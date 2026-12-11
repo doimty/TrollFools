@@ -370,11 +370,15 @@ extension AppListModel {
             for app in apps {
                 do {
                     if isOn {
+                        // Apps turned off by this switch remember what was on; apps whose plug-ins
+                        // were lost (e.g. after an app update, shown with ⚠) remember nothing, so
+                        // every persisted plug-in is injected again.
                         let names = Set(InjectorV3.lastEnabledPlugInNames(bid: app.bid))
-                        guard !names.isEmpty else { continue }
                         let enabledNames = Set(InjectorV3.main.injectedAssetURLsInBundle(app.url).map(\.lastPathComponent))
-                        let urls = InjectorV3.main.persistedAssetURLs(bid: app.bid)
-                            .filter { names.contains($0.lastPathComponent) && !enabledNames.contains($0.lastPathComponent) }
+                        let persisted = InjectorV3.main.persistedAssetURLs(bid: app.bid)
+                        let remembered = persisted.filter { names.contains($0.lastPathComponent) }
+                        let urls = (remembered.isEmpty ? persisted : remembered)
+                            .filter { !enabledNames.contains($0.lastPathComponent) }
                         guard !urls.isEmpty else { continue }
                         let injector = try Self.configuredInjector(for: app)
                         try injector.injectUsingStoredHosts(urls, shouldPersist: false)

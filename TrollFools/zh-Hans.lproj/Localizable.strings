@@ -473,3 +473,12 @@
 "%d apps updated." = "已处理 %d 个应用。";
 
 "Failed: %@" = "失败：%@";
+
+/* One UI redesign */
+"Restore" = "一键恢复";
+
+/* One UI redesign */
+"Share" = "分享在用";
+
+/* One UI redesign */
+"Clear" = "清除";

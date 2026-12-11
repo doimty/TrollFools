@@ -203,39 +203,46 @@ struct AppListView: View {
 
     var searchableListView: some View {
         listView
-            .onChange(of: appList.filter.showPatchedOnly) { showPatchedOnly in
-                if let searchBar = searchViewModel.searchController?.searchBar {
-                    reloadSearchBarPlaceholder(searchBar, showPatchedOnly: showPatchedOnly)
-                }
-            }
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
             .onReceive(searchViewModel.$searchScopeIndex) {
                 appList.activeScope = Scope(rawValue: $0) ?? .all
             }
-            .introspect(.viewController, on: .iOS(.v14, .v15, .v16, .v17, .v18)) { viewController in
-                viewController.navigationItem.hidesSearchBarWhenScrolling = true
-                if searchViewModel.searchController == nil {
-                    viewController.navigationItem.searchController = {
-                        let searchController = UISearchController(searchResultsController: nil)
-                        searchController.searchResultsUpdater = searchViewModel
-                        searchController.obscuresBackgroundDuringPresentation = false
-                        searchController.hidesNavigationBarDuringPresentation = true
-                        searchController.automaticallyShowsScopeBar = false
-                        if #available(iOS 16, *) {
-                            searchController.scopeBarActivation = .manual
-                        }
-                        setupSearchBar(searchController: searchController)
-                        return searchController
-                    }()
-                    searchViewModel.searchController = viewController.navigationItem.searchController
+            .floatingSearch(
+                text: $searchViewModel.searchKeyword,
+                placeholder: appList.filter.showPatchedOnly
+                    ? NSLocalizedString("Search Patched…", comment: "")
+                    : NSLocalizedString("Search…", comment: "")
+            )
+    }
+
+    /// Capsule scope picker; replaces the search bar's scope bar.
+    var scopeRow: some View {
+        CapsuleSegmentedControl(
+            selection: Binding(
+                get: { appList.activeScope.rawValue },
+                set: { index in
+                    if searchViewModel.searchScopeIndex != index {
+                        searchViewModel.searchScopeIndex = index
+                    }
+                    if let scope = Scope(rawValue: index), appList.activeScope != scope {
+                        appList.activeScope = scope
+                    }
                 }
-            }
+            ),
+            titles: Scope.allCases.map { $0.localizedShortName }
+        )
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowBackground(Color.clear)
     }
 
     var listView: some View {
         List {
+            Section {
+                scopeRow
+            }
+
             topSection
 
             favoritesSection
@@ -539,24 +546,6 @@ struct AppListView: View {
         }
     }
 
-    private func setupSearchBar(searchController: UISearchController) {
-        if let searchBarDelegate = searchController.searchBar.delegate, (searchBarDelegate as? NSObject) != searchViewModel {
-            searchViewModel.forwardSearchBarDelegate = searchBarDelegate
-        }
-
-        searchController.searchBar.delegate = searchViewModel
-        searchController.searchBar.showsScopeBar = true
-        searchController.searchBar.scopeButtonTitles = Scope.allCases.map { $0.localizedShortName }
-        let scopeIndex = appList.activeScope.rawValue
-        if searchController.searchBar.selectedScopeButtonIndex != scopeIndex {
-            searchController.searchBar.selectedScopeButtonIndex = scopeIndex
-        }
-        searchController.searchBar.autocapitalizationType = .none
-        searchController.searchBar.autocorrectionType = .no
-
-        reloadSearchBarPlaceholder(searchController.searchBar, showPatchedOnly: appList.filter.showPatchedOnly)
-    }
-
     private static let scopeChangeFeedback = UISelectionFeedbackGenerator()
 
     /// Index the scope bar would land on after moving by `delta`, wrapping at both ends.
@@ -576,28 +565,12 @@ struct AppListView: View {
         let feedback = Self.scopeChangeFeedback
         feedback.selectionChanged()
         feedback.prepare()
-        applyScopeButtonIndex(next.index)
         if searchViewModel.searchScopeIndex != next.index {
             searchViewModel.searchScopeIndex = next.index
         }
         if appList.activeScope != next.scope {
             appList.activeScope = next.scope
         }
-    }
-
-    /// The navigation bar does not redraw while the list is tracking.
-    /// Laying the scope control out here moves the highlight before the finger lifts.
-    private func applyScopeButtonIndex(_ index: Int) {
-        guard let searchBar = searchViewModel.searchController?.searchBar,
-              searchBar.selectedScopeButtonIndex != index else { return }
-        searchBar.selectedScopeButtonIndex = index
-        searchBar.layoutIfNeeded()
-    }
-
-    private func reloadSearchBarPlaceholder(_ searchBar: UISearchBar, showPatchedOnly: Bool) {
-        searchBar.placeholder = (showPatchedOnly
-            ? NSLocalizedString("Search Patched…", comment: "")
-            : NSLocalizedString("Search…", comment: ""))
     }
 
     @ViewBuilder

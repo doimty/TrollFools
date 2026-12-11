@@ -473,3 +473,12 @@
 "%d apps updated." = "%d apps updated.";
 
 "Failed: %@" = "Failed: %@";
+
+/* One UI redesign */
+"Restore" = "Restore";
+
+/* One UI redesign */
+"Share" = "Share";
+
+/* One UI redesign */
+"Clear" = "Clear";

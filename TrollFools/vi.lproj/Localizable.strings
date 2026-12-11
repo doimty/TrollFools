@@ -473,3 +473,12 @@
 "%d apps updated." = "Đã cập nhật %d ứng dụng.";
 
 "Failed: %@" = "Thất bại: %@";
+
+/* One UI redesign */
+"Restore" = "Khôi phục";
+
+/* One UI redesign */
+"Share" = "Chia sẻ";
+
+/* One UI redesign */
+"Clear" = "Xoá";
