@@ -427,5 +427,9 @@ struct CapsuleSegmentedControl: View {
         .padding(3)
         .background(Capsule(style: .continuous).fill(Color(.tertiarySystemFill)))
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selection)
+        .transaction { transaction in
+            // The list swap runs with animations disabled; keep the thumb's own spring.
+            transaction.disablesAnimations = false
+        }
     }
 }

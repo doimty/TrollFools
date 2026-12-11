@@ -47,13 +47,8 @@ final class EjectListModel: ObservableObject {
             .map { InjectedPlugIn(url: $0, isEnabled: false, lastUsedAt: lastUsedDates[$0.lastPathComponent]) }
 
         injectedPlugIns = plugIns
+            // By name only: toggling a plug-in on or off must not move its row.
             .sorted { lhs, rhs in
-                if lhs.isEnabled != rhs.isEnabled {
-                    return lhs.isEnabled && !rhs.isEnabled
-                }
-                if lhs.lastUsedAt != rhs.lastUsedAt {
-                    return lhs.lastUsedAt > rhs.lastUsedAt
-                }
                 return lhs.url.lastPathComponent.localizedStandardCompare(rhs.url.lastPathComponent) == .orderedAscending
             }
 

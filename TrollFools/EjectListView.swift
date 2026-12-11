@@ -34,7 +34,6 @@ struct EjectListView: View {
     var isWarningHidden: Bool = false
 
     @State var isWarningPresented = false
-    @State var isDisabledCollapsed = true
 
     @StateObject var viewControllerHost = ViewControllerHost()
 
@@ -173,7 +172,7 @@ struct EjectListView: View {
 
     var ejectListView: some View {
         List {
-            if enabledFilteredPlugIns.isEmpty && disabledFilteredPlugIns.isEmpty {
+            if ejectList.filteredPlugIns.isEmpty {
                 Section {
                     EmptyView()
                         .cardRow(.single)
@@ -182,29 +181,17 @@ struct EjectListView: View {
                 }
             }
 
-            if !enabledFilteredPlugIns.isEmpty {
+            // One card for every plug-in, on and off together, in the list's own order,
+            // so a toggle never moves a row between groups.
+            if !ejectList.filteredPlugIns.isEmpty {
                 Section {
-                    ForEach(Array(enabledFilteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
+                    ForEach(Array(ejectList.filteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
                         deletablePlugInCell(plugIn)
-                            .cardRow(index: index, count: enabledFilteredPlugIns.count)
+                            .cardRow(index: index, count: ejectList.filteredPlugIns.count)
                     }
-                    .onDelete { deletePlugIns(enabledFilteredPlugIns, at: $0) }
+                    .onDelete { deletePlugIns(ejectList.filteredPlugIns, at: $0) }
                 } header: {
                     paddedHeaderFooterText(NSLocalizedString("Injected Plug-Ins", comment: ""))
-                }
-            }
-
-            if !disabledFilteredPlugIns.isEmpty {
-                if enabledFilteredPlugIns.isEmpty {
-                    Section {
-                        disabledPlugInRows
-                    } header: {
-                        paddedHeaderFooterText(NSLocalizedString("Injected Plug-Ins", comment: ""))
-                    }
-                } else {
-                    Section {
-                        disabledPlugInRows
-                    }
                 }
             }
 
@@ -236,8 +223,7 @@ struct EjectListView: View {
             ejectList.isOkToDisableAll,
             isEnablingAll,
             isDisablingAll,
-            isDeletingAll,
-            isDisabledCollapsed
+            isDeletingAll
         ))
         .background(NavigationLink(isActive: $isErrorOccurred) {
             FailureView(
@@ -559,55 +545,6 @@ struct EjectListView: View {
             try? FileManager.default.removeItem(at: folder)
         }
         pendingReplaceURLs = nil
-    }
-
-    private var enabledFilteredPlugIns: [InjectedPlugIn] {
-        ejectList.filteredPlugIns.filter(\.isEnabled)
-    }
-
-    private var disabledFilteredPlugIns: [InjectedPlugIn] {
-        ejectList.filteredPlugIns.filter { !$0.isEnabled }
-    }
-
-    private var showsDisabledPlugIns: Bool {
-        !ejectList.filter.searchKeyword.isEmpty || !isDisabledCollapsed
-    }
-
-    @ViewBuilder
-    private var disabledPlugInRows: some View {
-        disabledPlugInsDisclosure
-
-        if showsDisabledPlugIns {
-            ForEach(Array(disabledFilteredPlugIns.enumerated()), id: \.element.id) { index, plugIn in
-                deletablePlugInCell(plugIn)
-                    .cardRow(index: index + 1, count: disabledFilteredPlugIns.count + 1)
-            }
-            .onDelete { deletePlugIns(disabledFilteredPlugIns, at: $0) }
-        }
-    }
-
-    private var disabledPlugInsDisclosure: some View {
-        Button {
-            guard ejectList.filter.searchKeyword.isEmpty else {
-                return
-            }
-            isDisabledCollapsed.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                Text(NSLocalizedString("Turned Off", comment: ""))
-                    .font(.subheadline)
-                Spacer()
-                Text("\(disabledFilteredPlugIns.count)")
-                    .font(.subheadline)
-                Image(systemName: showsDisabledPlugIns ? "chevron.up" : "chevron.down")
-                    .font(.caption.weight(.semibold))
-            }
-            .foregroundColor(.secondary)
-            .padding(.vertical, 2)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .disabled(!ejectList.filter.searchKeyword.isEmpty)
-        .cardRow(showsDisabledPlugIns ? .first : .single)
     }
 
     private func deletePlugIns(_ plugIns: [InjectedPlugIn], at offsets: IndexSet) {
