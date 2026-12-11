@@ -135,7 +135,7 @@ final class AppListModel: ObservableObject {
     /// Coalesces scope-driven rebuilds onto the common run-loop modes.
     /// `DispatchQueue.main` does not drain during scroll tracking, which held
     /// the new scope until the finger lifted.
-    private func schedulePerformFilter() {
+    func schedulePerformFilter() {
         guard !isFilterScheduled else { return }
         isFilterScheduled = true
         RunLoop.main.perform(inModes: [.common]) { [weak self] in
@@ -269,6 +269,7 @@ extension AppListModel {
 }
 
 extension AppListModel {
+    static let injectedSectionKey = "★"
     static let allowedCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#"
     private static let allowedCharacterSet = CharacterSet(charactersIn: allowedCharacters)
 
@@ -277,9 +278,18 @@ extension AppListModel {
     }
 
     private static func groupedAppList(_ apps: [App]) -> OrderedDictionary<String, [App]> {
+        let injectedApps = apps
+            .filter { $0.isInjected || $0.hasPersistedAssets }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let otherApps = apps.filter { !$0.isInjected && !$0.hasPersistedAssets }
+
         var groupedApps = OrderedDictionary<String, [App]>()
 
-        for app in apps {
+        if !injectedApps.isEmpty {
+            groupedApps[Self.injectedSectionKey] = injectedApps
+        }
+
+        for app in otherApps {
             let key = app.sectionKey
 
             if groupedApps[key] == nil {
@@ -290,6 +300,12 @@ extension AppListModel {
         }
 
         groupedApps.sort { app1, app2 in
+            if app1.key == Self.injectedSectionKey {
+                return app2.key != Self.injectedSectionKey
+            }
+            if app2.key == Self.injectedSectionKey {
+                return false
+            }
             if let c1 = app1.key.first,
                let c2 = app2.key.first,
                let idx1 = allowedCharacters.firstIndex(of: c1),

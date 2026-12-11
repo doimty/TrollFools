@@ -96,6 +96,7 @@ final class App: ObservableObject {
     private func _reload() {
         reloadDetachedStatus()
         reloadInjectedStatus()
+        appList?.schedulePerformFilter()
     }
 
     private func reloadDetachedStatus() {

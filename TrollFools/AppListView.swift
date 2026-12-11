@@ -393,6 +393,13 @@ struct AppListView: View {
             if sectionKey == "_" {
                 paddedHeaderFooterText(NSLocalizedString("No Applications", comment: ""))
                     .textCase(.none)
+            } else if sectionKey == AppListModel.injectedSectionKey {
+                paddedHeaderFooterText(
+                    sectionKey == selectedIndex
+                        ? "→ \(NSLocalizedString("Injected", comment: ""))"
+                        : NSLocalizedString("Injected", comment: "")
+                )
+                .textCase(.none)
             } else {
                 paddedHeaderFooterText(sectionKey == selectedIndex ? "→ \(sectionKey)" : sectionKey)
             }
