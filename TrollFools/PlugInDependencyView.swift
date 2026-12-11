@@ -27,24 +27,32 @@ struct PlugInDependencyView: View {
     }
 
     private func reportList(_ report: PlugInDependencyReport) -> some View {
-        List {
+        let installName = report.binaries.count == 1 ? report.binaries.first?.installName : nil
+
+        return List {
             Section {
                 infoRow(NSLocalizedString("Plug-In Type", comment: ""), typeTitle(report.kind))
+                    .cardRow(.first)
                 infoRow(
                     NSLocalizedString("Plug-In Status", comment: ""),
                     report.isEnabled
                         ? NSLocalizedString("Enabled", comment: "")
                         : NSLocalizedString("Disabled", comment: "")
                 )
+                .cardRow(.middle)
                 infoRow(NSLocalizedString("Injection Method", comment: ""), methodTitle(report.method))
+                    .cardRow(.middle)
                 infoRow(
                     NSLocalizedString("Recorded Target", comment: ""),
                     recordedTargetTitle(report.recordedPreference)
                 )
-                if report.binaries.count == 1, let installName = report.binaries.first?.installName {
+                .cardRow(.middle)
+                if let installName {
                     infoRow(NSLocalizedString("Install Name", comment: ""), installName)
+                        .cardRow(.middle)
                 }
                 infoRow(NSLocalizedString("Path", comment: ""), report.path)
+                    .cardRow(.last)
             } footer: {
                 paddedFooter(NSLocalizedString("The recorded target is where TrollFools inserts this plug-in the next time it is enabled.", comment: ""))
             }
@@ -54,8 +62,9 @@ struct PlugInDependencyView: View {
                     Text(emptyHostMessage(report))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .cardRow(.single)
                 } else {
-                    ForEach(report.hosts) { host in
+                    ForEach(Array(report.hosts.enumerated()), id: \.element.id) { index, host in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(host.title)
                                 .font(.body)
@@ -67,6 +76,7 @@ struct PlugInDependencyView: View {
                                 .foregroundColor(.secondary)
                         }
                         .padding(.vertical, 2)
+                        .cardRow(index: index, count: report.hosts.count)
                     }
                 }
             } header: {
@@ -98,8 +108,9 @@ struct PlugInDependencyView: View {
                 Text(NSLocalizedString("No linked libraries.", comment: ""))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+                    .cardRow(.single)
             } else {
-                ForEach(libraries) { library in
+                ForEach(Array(libraries.enumerated()), id: \.element.id) { index, library in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(library.path)
                             .font(.body)
@@ -110,6 +121,7 @@ struct PlugInDependencyView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    .cardRow(index: index, count: libraries.count)
                 }
             }
         } header: {

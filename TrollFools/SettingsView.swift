@@ -34,8 +34,10 @@ struct SettingsView: View {
             Form {
                 Section {
                     Toggle(NSLocalizedString("Advanced Injection", comment: ""), isOn: $useAdvancedInjection)
+                        .cardRow(useAdvancedInjection ? .first : .single)
                     if useAdvancedInjection {
                         Toggle(NSLocalizedString("Smart Mode", comment: ""), isOn: $useSmartInjection)
+                            .cardRow(.last)
                     }
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("When enabled, plug-ins default to ProtobufLite. If ProtobufLite3 is present, they default to that instead. Plug-ins that do not need it stay on the main executable. Smart Mode reuses each plug-in’s first choice next time without asking.", comment: ""))
@@ -47,24 +49,28 @@ struct SettingsView: View {
                             Text(strategy.localizedDescription).tag(strategy)
                         }
                     }
+                    .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("Choose how TrollFools tries possible targets. If the plug-in does not work as expected, try another option.", comment: ""))
                 }
 
                 Section {
                     Toggle(NSLocalizedString("Enable Compatibility Fallback", comment: ""), isOn: $useFrameworkEnumerationFallback)
+                        .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended.", comment: ""))
                 }
 
                 Section {
                     Toggle(NSLocalizedString("Prefer Main Executable", comment: ""), isOn: $preferMainExecutable)
+                        .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("Try the app’s main file first. Turn this on when the plug-in does not seem active.", comment: ""))
                 }
 
                 Section {
                     Toggle(NSLocalizedString("Use Weak Reference", comment: ""), isOn: $useWeakReference)
+                        .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("Controls whether the app crashes when the plug-in cannot be found. Keeping this on can reduce unexpected crashes in some scenarios, but the plug-in will not work in those cases.", comment: ""))
                 }

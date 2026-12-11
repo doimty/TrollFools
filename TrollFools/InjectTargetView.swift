@@ -94,8 +94,9 @@ struct InjectTargetView: View {
     private var pickerContent: some View {
         Form {
             Section {
-                ForEach(pluginURLs, id: \.path) { url in
+                ForEach(Array(pluginURLs.enumerated()), id: \.element.path) { index, url in
                     pluginRow(url)
+                        .cardRow(index: index, count: pluginURLs.count)
                 }
             } header: {
                 Text(NSLocalizedString("Plug-Ins", comment: ""))
@@ -111,6 +112,7 @@ struct InjectTargetView: View {
                     Text(NSLocalizedString("Start Injection", comment: ""))
                         .frame(maxWidth: .infinity)
                 }
+                .cardRow(.single)
             }
         }
         .navigationTitle(NSLocalizedString("Inject Into", comment: ""))
