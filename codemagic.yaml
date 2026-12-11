@@ -1,0 +1,30 @@
+workflows:
+  trollfools:
+    name: TrollFools package
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: 16.4
+    scripts:
+      - name: Dependencies
+        script: |
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install dpkg ldid-procursus make xcbeautify openssl@3 || true
+          echo "PATH=/opt/homebrew/opt/make/libexec/gnubin:/usr/local/opt/make/libexec/gnubin:$PATH" >> $CM_ENV
+      - name: Theos
+        script: |
+          git clone --recursive https://github.com/theos/theos.git "$CM_BUILD_DIR/theos"
+          git -C "$CM_BUILD_DIR/theos" checkout 942cd0c015f93d8c2d714ba0c69e7f420157c382
+          git -C "$CM_BUILD_DIR/theos" submodule update --init --recursive
+          rm -rf "$CM_BUILD_DIR/theos/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$CM_BUILD_DIR/theos/sdks"
+          echo "THEOS=$CM_BUILD_DIR/theos" >> $CM_ENV
+      - name: Build
+        script: |
+          export THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+          make --version | head -1
+          make package
+          mkdir -p out && cp packages/*.tipa packages/*.deb out/
+          ls -la out
+    artifacts:
+      - out/*.tipa
+      - out/*.deb
