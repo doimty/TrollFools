@@ -22,9 +22,6 @@
 /* No comment provided by engineer. */
 "When enabled, plug-ins default to ProtobufLite. If ProtobufLite3 is present, they default to that instead. Plug-ins that do not need it stay on the main executable. Smart Mode reuses each plug-in’s first choice next time without asking." = "Se attivo, i plug-in usano ProtobufLite per impostazione predefinita. Se c’è ProtobufLite3, usano quello. I plug-in che non ne hanno bisogno restano sull’eseguibile principale. La modalità smart riusa la prima scelta senza chiedere di nuovo.";
 
-/* No comment provided by engineer. */
-"Advertisement" = "Advertisement";
-
 /* TODO */
 "After an app upgrade, injected plug-ins turn off. Use Quick Actions, then Restore Last Enabled, to turn the ones that were on back on in the same place." = "Dopo un aggiornamento, i plug-in iniettati vengono disattivati. Usa Azioni rapide e poi Ripristina precedenti per riattivare quelli che erano accesi, nella stessa posizione.";
 
@@ -39,15 +36,6 @@
 
 /* TODO */
 "Are you sure you want to eject all plug-ins? This action cannot be undone." = "Are you sure you want to eject all plug-ins? This action cannot be undone.";
-
-/* No comment provided by engineer. */
-"AutoRun" = "AutoRun";
-
-/* No comment provided by engineer. */
-"Bringing back the most advanced system and security analysis tool." = "Portiamo indietro il più avanzato strumento di analisi di sistema e della sicurezza.";
-
-/* TODO */
-"Buy our paid products to support us if you like TrollFools!" = "Buy our paid products to support us if you like TrollFools!";
 
 /* StripedTextTableViewController */
 "Cancel" = "Cancella";
@@ -125,19 +113,10 @@
 "Fast" = "Veloce";
 
 /* TODO */
-"Fast, feature-rich VNC server for iOS: remote control made simple." = "Fast, feature-rich VNC server for iOS: remote control made simple.";
-
-/* TODO */
 "If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended." = "If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended.";
 
 /* No comment provided by engineer. */
 "Filza (URL Scheme) Not Installed" = "Filza (URL Scheme) Non Installato";
-
-/* TODO */
-"Full-Fledged Automation Framework for TrollStore." = "Full-Fledged Automation Framework for TrollStore.";
-
-/* No comment provided by engineer. */
-"Hide" = "Hide";
 
 /* No comment provided by engineer. */
 "If you do not know what these options mean, please do not change them." = "Se non sai cosa significano queste opzioni, non cambiarle.";
@@ -177,9 +156,6 @@
 
 /* No comment provided by engineer. */
 "Injection Strategy" = "Strategia Inietazione";
-
-/* No comment provided by engineer. */
-"Keep your everyday apps ready." = "Tieni le tue app di ogni giorno sempre pronte.";
 
 /* No comment provided by engineer. */
 "Launch" = "Lancia";
@@ -275,12 +251,6 @@
 "Rebuild Icon Cache" = "Ricrostruisci Cache Icone";
 
 /* No comment provided by engineer. */
-"Record your phone calls like never before." = "Registra le tue chiamate come niente prima.";
-
-/* No comment provided by engineer. */
-"Reveil" = "Rivela";
-
-/* No comment provided by engineer. */
 "Search Patched…" = "Cerca con Patch…";
 
 /* No comment provided by engineer. */
@@ -310,23 +280,14 @@
 /* No comment provided by engineer. */
 "The content of text file “%@” is empty." = "Il contenuto del file “%@” è vuoto.";
 
-/* TODO */
-"This is an advertisement." = "This is an advertisement.";
-
 /* No comment provided by engineer. */
 "TrollFools" = "TrollFools";
-
-/* No comment provided by engineer. */
-"TrollRecorder" = "TrollRecorder";
 
 /* No comment provided by engineer. */
 "TrollStore" = "TrollStore";
 
 /* No comment provided by engineer. */
 "TrollStore Applications" = "Applicazioni TrollStore";
-
-/* TODO */
-"TrollVNC" = "TrollVNC";
 
 /* TODO */
 "Unable to locate the data archive in the Debian package." = "Unable to locate the data archive in the Debian package.";
@@ -348,9 +309,6 @@
 
 /* No comment provided by engineer. */
 "View Logs" = "Mostra Log";
-
-/* TODO */
-"XXTouch Elite TS" = "XXTouch Elite TS";
 
 /* No comment provided by engineer. */
 "You need to rebuild the icon cache in TrollStore to apply changes." = "Devi ricostruire la cache delle icone in TrollStore per applicare le modifiche.";

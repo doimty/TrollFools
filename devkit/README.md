@@ -35,6 +35,4 @@ Input and output can be the same PNG; the script encodes the complete image befo
 replacing the file atomically. Start from the original square artwork each time,
 because masking an already-rounded PNG compounds its antialiased edge alpha.
 
-For this project's advertisements, use `--size 128` and save the output as
-`icon_128x128.png` in the appropriate `TrollFools/Assets.xcassets/*.imageset`.
 Run `devkit/crop-app-icon.swift --help` for the full command-line usage.

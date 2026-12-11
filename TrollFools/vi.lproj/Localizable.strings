@@ -23,9 +23,6 @@
 "When enabled, plug-ins default to ProtobufLite. If ProtobufLite3 is present, they default to that instead. Plug-ins that do not need it stay on the main executable. Smart Mode reuses each plug-in’s first choice next time without asking." = "Bật thì plug-in mặc định tiêm vào ProtobufLite. Có ProtobufLite3 thì tiêm vào đó. Plug-in không cần nâng cao vẫn tiêm vào tệp chính. Chế độ thông minh nhớ lựa chọn lần đầu và lần sau không hỏi lại.";
 
 /* No comment provided by engineer. */
-"Advertisement" = "Quảng Cáo";
-
-/* No comment provided by engineer. */
 "After an app upgrade, injected plug-ins turn off. Use Quick Actions, then Restore Last Enabled, to turn the ones that were on back on in the same place." = "Sau khi ứng dụng cập nhật, plug-in đã tiêm sẽ bị tắt. Dùng Thao tác nhanh, rồi Khôi phục lần trước, để bật lại những plug-in đang bật lần trước và tiêm vào đúng chỗ cũ.";
 
 /* No comment provided by engineer. */
@@ -39,15 +36,6 @@
 
 /* No comment provided by engineer. */
 "Are you sure you want to eject all plug-ins? This action cannot be undone." = "Bạn có chắc chắn muốn gỡ bỏ tất cả plug-in không? Hành động này không thể hoàn tác.";
-
-/* No comment provided by engineer. */
-"AutoRun" = "AutoRun";
-
-/* No comment provided by engineer. */
-"Bringing back the most advanced system and security analysis tool." = "Mang trở lại công cụ phân tích hệ thống và bảo mật tiên tiến nhất.";
-
-/* No comment provided by engineer. */
-"Buy our paid products to support us if you like TrollFools!" = "Mua sản phẩm trả phí của chúng tôi để ủng hộ chúng tôi nếu bạn thích TrollFools!";
 
 /* No comment provided by engineer. */
 "Cancel" = "Hủy";
@@ -125,19 +113,10 @@
 "Fast" = "Tiêm nhanh";
 
 /* No comment provided by engineer. */
-"Fast, feature-rich VNC server for iOS: remote control made simple." = "Máy chủ VNC nhanh, nhiều tính năng cho iOS: điều khiển từ xa trở nên đơn giản.";
-
-/* No comment provided by engineer. */
 "If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended." = "Nếu cần, TrollFools sẽ sử dụng chế độ tương thích để cải thiện tỷ lệ thành công. Nên bật chế độ này.";
 
 /* No comment provided by engineer. */
 "Filza (URL Scheme) Not Installed" = "Filza (URL Scheme) chưa được cài đặt.";
-
-/* No comment provided by engineer. */
-"Full-Fledged Automation Framework for TrollStore." = "Framework tự động hóa toàn diện cho TrollStore.";
-
-/* No comment provided by engineer. */
-"Hide" = "Ẩn";
 
 /* No comment provided by engineer. */
 "If you do not know what these options mean, please do not change them." = "Nếu bạn không biết các tùy chọn này có ý nghĩa gì, đừng thay đổi chúng.";
@@ -177,9 +156,6 @@
 
 /* No comment provided by engineer. */
 "Injection Strategy" = "Phương pháp tiêm";
-
-/* No comment provided by engineer. */
-"Keep your everyday apps ready." = "Giữ các ứng dụng hằng ngày của bạn luôn sẵn sàng.";
 
 /* No comment provided by engineer. */
 "Launch" = "Mở ứng dụng";
@@ -275,12 +251,6 @@
 "Rebuild Icon Cache" = "Làm mới bộ nhớ đệm biểu tượng";
 
 /* No comment provided by engineer. */
-"Record your phone calls like never before." = "Ghi âm cuộc gọi điện thoại của Bạn chưa từng có trước đây.";
-
-/* No comment provided by engineer. */
-"Reveil" = "Reveil";
-
-/* No comment provided by engineer. */
 "Search Patched…" = "Tìm kiếm sửa đổi…";
 
 /* No comment provided by engineer. */
@@ -311,22 +281,13 @@
 "The content of text file “%@” is empty." = "Nội dung của tệp văn bản “%@” trống.";
 
 /* No comment provided by engineer. */
-"This is an advertisement." = "Đây là một quảng cáo.";
-
-/* No comment provided by engineer. */
 "TrollFools" = "TrollFools";
-
-/* No comment provided by engineer. */
-"TrollRecorder" = "TrollRecorder";
 
 /* No comment provided by engineer. */
 "TrollStore" = "TrollStore";
 
 /* No comment provided by engineer. */
 "TrollStore Applications" = "Ứng dụng TrollStore";
-
-/* No comment provided by engineer. */
-"TrollVNC" = "TrollVNC";
 
 /* No comment provided by engineer. */
 "Unable to locate the data archive in the Debian package." = "Không thể tìm thấy kho lưu trữ dữ liệu trong gói Debian.";
@@ -348,9 +309,6 @@
 
 /* No comment provided by engineer. */
 "View Logs" = "Xem nhật ký";
-
-/* No comment provided by engineer. */
-"XXTouch Elite TS" = "XXTouch Elite TS";
 
 /* No comment provided by engineer. */
 "You need to rebuild the icon cache in TrollStore to apply changes." = "Bạn cần làm mới bộ nhớ đệm biểu tượng trong TrollStore để áp dụng các thay đổi.";

@@ -23,9 +23,6 @@
 "When enabled, plug-ins default to ProtobufLite. If ProtobufLite3 is present, they default to that instead. Plug-ins that do not need it stay on the main executable. Smart Mode reuses each plug-in’s first choice next time without asking." = "When enabled, plug-ins default to ProtobufLite. If ProtobufLite3 is present, they default to that instead. Plug-ins that do not need it stay on the main executable. Smart Mode reuses each plug-in’s first choice next time without asking.";
 
 /* No comment provided by engineer. */
-"Advertisement" = "Advertisement";
-
-/* No comment provided by engineer. */
 "After an app upgrade, injected plug-ins turn off. Use Quick Actions, then Restore Last Enabled, to turn the ones that were on back on in the same place." = "After an app upgrade, injected plug-ins turn off. Use Quick Actions, then Restore Last Enabled, to turn the ones that were on back on in the same place.";
 
 /* No comment provided by engineer. */
@@ -39,15 +36,6 @@
 
 /* No comment provided by engineer. */
 "Are you sure you want to eject all plug-ins? This action cannot be undone." = "Are you sure you want to eject all plug-ins? This action cannot be undone.";
-
-/* No comment provided by engineer. */
-"AutoRun" = "AutoRun";
-
-/* No comment provided by engineer. */
-"Bringing back the most advanced system and security analysis tool." = "Bringing back the most advanced system and security analysis tool.";
-
-/* No comment provided by engineer. */
-"Buy our paid products to support us if you like TrollFools!" = "Buy our paid products to support us if you like TrollFools!";
 
 /* StripedTextTableViewController */
 "Cancel" = "Cancel";
@@ -125,19 +113,10 @@
 "Fast" = "Fast";
 
 /* No comment provided by engineer. */
-"Fast, feature-rich VNC server for iOS: remote control made simple." = "Fast, feature-rich VNC server for iOS: remote control made simple.";
-
-/* No comment provided by engineer. */
 "If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended." = "If needed, TrollFools will use a compatibility mode to improve success rate. Keeping this on is recommended.";
 
 /* No comment provided by engineer. */
 "Filza (URL Scheme) Not Installed" = "Filza (URL Scheme) Not Installed";
-
-/* No comment provided by engineer. */
-"Full-Fledged Automation Framework for TrollStore." = "Full-Fledged Automation Framework for TrollStore.";
-
-/* No comment provided by engineer. */
-"Hide" = "Hide";
 
 /* No comment provided by engineer. */
 "If you do not know what these options mean, please do not change them." = "If you do not know what these options mean, please do not change them.";
@@ -177,9 +156,6 @@
 
 /* No comment provided by engineer. */
 "Injection Strategy" = "Injection Strategy";
-
-/* No comment provided by engineer. */
-"Keep your everyday apps ready." = "Keep your everyday apps ready.";
 
 /* No comment provided by engineer. */
 "Launch" = "Launch";
@@ -275,12 +251,6 @@
 "Rebuild Icon Cache" = "Rebuild Icon Cache";
 
 /* No comment provided by engineer. */
-"Record your phone calls like never before." = "Record your phone calls like never before.";
-
-/* No comment provided by engineer. */
-"Reveil" = "Reveil";
-
-/* No comment provided by engineer. */
 "Search Patched…" = "Search Patched…";
 
 /* No comment provided by engineer. */
@@ -311,22 +281,13 @@
 "The content of text file “%@” is empty." = "The content of text file “%@” is empty.";
 
 /* No comment provided by engineer. */
-"This is an advertisement." = "This is an advertisement.";
-
-/* No comment provided by engineer. */
 "TrollFools" = "TrollFools";
-
-/* No comment provided by engineer. */
-"TrollRecorder" = "TrollRecorder";
 
 /* No comment provided by engineer. */
 "TrollStore" = "TrollStore";
 
 /* No comment provided by engineer. */
 "TrollStore Applications" = "TrollStore Applications";
-
-/* No comment provided by engineer. */
-"TrollVNC" = "TrollVNC";
 
 /* No comment provided by engineer. */
 "Unable to locate the data archive in the Debian package." = "Unable to locate the data archive in the Debian package.";
@@ -348,9 +309,6 @@
 
 /* No comment provided by engineer. */
 "View Logs" = "View Logs";
-
-/* No comment provided by engineer. */
-"XXTouch Elite TS" = "XXTouch Elite TS";
 
 /* No comment provided by engineer. */
 "You need to rebuild the icon cache in TrollStore to apply changes." = "You need to rebuild the icon cache in TrollStore to apply changes.";
