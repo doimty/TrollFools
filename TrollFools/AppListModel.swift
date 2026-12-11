@@ -332,9 +332,32 @@ extension AppListModel {
         _allApplications.filter { $0.isInjected || $0.hasPersistedAssets }
     }
 
-    /// On while no app is left with plug-ins that are all switched off.
+    /// On while no app has plug-ins waiting to be restored.
+    /// Only apps without the substrate are scanned, so the check stays cheap.
     var isGlobalInjectionOn: Bool {
-        !_allApplications.contains { $0.hasPersistedAssets && !$0.isInjected }
+        !_allApplications.contains {
+            $0.hasPersistedAssets && !$0.isInjected && !Self.pendingRestoreURLs(for: $0).isEmpty
+        }
+    }
+
+    /// Persisted plug-ins the switch would turn back on for this app:
+    /// - a last-enabled record exists: only those names (an empty record means the user
+    ///   turned everything off on purpose, so nothing is restored);
+    /// - no record (plug-ins lost after an app update, or injected by an older build): all of them.
+    /// Plug-ins already in the bundle (including bundle-only ones) are skipped.
+    static func pendingRestoreURLs(for app: App) -> [URL] {
+        let persisted = InjectorV3.main.persistedAssetURLs(bid: app.bid)
+        guard !persisted.isEmpty else { return [] }
+        let candidates: [URL]
+        if InjectorV3.hasLastEnabledRecord(bid: app.bid) {
+            let names = Set(InjectorV3.lastEnabledPlugInNames(bid: app.bid))
+            candidates = persisted.filter { names.contains($0.lastPathComponent) }
+        } else {
+            candidates = persisted
+        }
+        guard !candidates.isEmpty else { return [] }
+        let enabledNames = Set(InjectorV3.main.injectedAssetURLsInBundle(app.url).map(\.lastPathComponent))
+        return candidates.filter { !enabledNames.contains($0.lastPathComponent) }
     }
 
     private static func configuredInjector(for app: App) throws -> InjectorV3 {
@@ -370,15 +393,7 @@ extension AppListModel {
             for app in apps {
                 do {
                     if isOn {
-                        // Apps turned off by this switch remember what was on; apps whose plug-ins
-                        // were lost (e.g. after an app update, shown with ⚠) remember nothing, so
-                        // every persisted plug-in is injected again.
-                        let names = Set(InjectorV3.lastEnabledPlugInNames(bid: app.bid))
-                        let enabledNames = Set(InjectorV3.main.injectedAssetURLsInBundle(app.url).map(\.lastPathComponent))
-                        let persisted = InjectorV3.main.persistedAssetURLs(bid: app.bid)
-                        let remembered = persisted.filter { names.contains($0.lastPathComponent) }
-                        let urls = (remembered.isEmpty ? persisted : remembered)
-                            .filter { !enabledNames.contains($0.lastPathComponent) }
+                        let urls = Self.pendingRestoreURLs(for: app)
                         guard !urls.isEmpty else { continue }
                         let injector = try Self.configuredInjector(for: app)
                         try injector.injectUsingStoredHosts(urls, shouldPersist: false)

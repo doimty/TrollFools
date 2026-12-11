@@ -11,7 +11,6 @@ import SwiftUIIntrospect
 import ZIPFoundation
 
 struct EjectListView: View {
-    @StateObject var searchViewModel = AppListSearchModel()
     @StateObject var ejectList: EjectListModel
 
     @State var quickLookExport: URL?

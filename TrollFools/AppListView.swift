@@ -313,6 +313,7 @@ struct AppListView: View {
         }
         .disabled(isGlobalInjectionBusy)
         .accessibilityLabel(NSLocalizedString("All Injections", comment: ""))
+        .accessibilityValue(NSLocalizedString(appList.isGlobalInjectionOn ? "On" : "Off", comment: ""))
         .alert(isPresented: $isGlobalDisableConfirmPresented) {
             Alert(
                 title: Text(NSLocalizedString("Turn Off All Injections?", comment: "")),

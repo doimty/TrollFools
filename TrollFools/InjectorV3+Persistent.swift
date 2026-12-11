@@ -51,6 +51,11 @@ extension InjectorV3 {
         UserDefaults.standard.stringArray(forKey: lastEnabledStorageKey(bid: bid)) ?? []
     }
 
+    /// Whether this app has a last-enabled record at all (it may be empty).
+    static func hasLastEnabledRecord(bid: String) -> Bool {
+        UserDefaults.standard.object(forKey: lastEnabledStorageKey(bid: bid)) != nil
+    }
+
     static func replaceLastEnabledPlugInNames(_ names: [String], bid: String) {
         var unique = [String]()
         for name in names where !unique.contains(name) {
@@ -74,11 +79,9 @@ extension InjectorV3 {
         let dropping = Set(names)
         let merged = lastEnabledPlugInNames(bid: bid).filter { !dropping.contains($0) }
         let key = lastEnabledStorageKey(bid: bid)
-        if merged.isEmpty {
-            UserDefaults.standard.removeObject(forKey: key)
-        } else {
-            UserDefaults.standard.set(merged, forKey: key)
-        }
+        // Keep an empty record: "the user turned everything off" must stay different
+        // from "never recorded" (e.g. plug-ins lost after an app update).
+        UserDefaults.standard.set(merged, forKey: key)
     }
 
     static func storedHostPreferences(bid: String) -> [String: HostPreference] {
