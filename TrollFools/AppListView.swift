@@ -92,7 +92,6 @@ struct AppListView: View {
 
     var content: some View {
         styledNavigationView
-            .animation(.easeOut, value: appList.activeScopeApps.keys)
             .sheet(item: $selectorOpenedURL) { urlWrapper in
                 AppListView()
                     .environmentObject(AppListModel(selectorURL: urlWrapper.url))
@@ -227,7 +226,7 @@ struct AppListView: View {
                         searchViewModel.searchScopeIndex = index
                     }
                     if let scope = Scope(rawValue: index), appList.activeScope != scope {
-                        appList.activeScope = scope
+                        Self.withoutAnimation { appList.activeScope = scope }
                     }
                 }
             ),
@@ -563,8 +562,15 @@ struct AppListView: View {
             searchViewModel.searchScopeIndex = next.index
         }
         if appList.activeScope != next.scope {
-            appList.activeScope = next.scope
+            Self.withoutAnimation { appList.activeScope = next.scope }
         }
+    }
+
+    /// Scope switches swap the whole list; animating that makes the pinned card fly around.
+    private static func withoutAnimation(_ body: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, body)
     }
 
     @ViewBuilder
