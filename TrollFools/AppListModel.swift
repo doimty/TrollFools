@@ -270,7 +270,6 @@ extension AppListModel {
 }
 
 extension AppListModel {
-    static let injectedSectionKey = "★"
     static let allowedCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#"
     private static let allowedCharacterSet = CharacterSet(charactersIn: allowedCharacters)
 
@@ -279,18 +278,9 @@ extension AppListModel {
     }
 
     private static func groupedAppList(_ apps: [App]) -> OrderedDictionary<String, [App]> {
-        let injectedApps = apps
-            .filter { $0.isInjected || $0.hasPersistedAssets }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let otherApps = apps.filter { !$0.isInjected && !$0.hasPersistedAssets }
-
         var groupedApps = OrderedDictionary<String, [App]>()
 
-        if !injectedApps.isEmpty {
-            groupedApps[Self.injectedSectionKey] = injectedApps
-        }
-
-        for app in otherApps {
+        for app in apps {
             let key = app.sectionKey
 
             if groupedApps[key] == nil {
@@ -301,12 +291,6 @@ extension AppListModel {
         }
 
         groupedApps.sort { app1, app2 in
-            if app1.key == Self.injectedSectionKey {
-                return app2.key != Self.injectedSectionKey
-            }
-            if app2.key == Self.injectedSectionKey {
-                return false
-            }
             if let c1 = app1.key.first,
                let c2 = app2.key.first,
                let idx1 = allowedCharacters.firstIndex(of: c1),
