@@ -115,6 +115,7 @@ struct AppListCell: View {
                 }
             }
         }
+        .oneUIContextPreview()
         .contextMenu {
             cellContextMenuWrapper
         }
@@ -229,7 +230,106 @@ struct AppListCell: View {
     }
 }
 
-// MARK: - House-style card rows (radius 24, continuous)
+// MARK: - One UI style corners (Samsung-like: large continuous card corners, capsule controls)
+
+enum OneUICorner {
+    /// Cards, grouped-list sections, context-menu previews.
+    static let card: CGFloat = 26
+    /// Large tiles (Inject / Manage).
+    static let tile: CGFloat = 26
+    /// Small tiles and boxes inside a card.
+    static let inner: CGFloat = 16
+}
+
+extension View {
+    /// Rounds the long-press preview the same way as the card (iOS 15+).
+    @ViewBuilder
+    func oneUIContextPreview() -> some View {
+        if #available(iOS 15, *) {
+            self.contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: OneUICorner.card, style: .continuous))
+        } else {
+            self
+        }
+    }
+}
+
+/// Capsule search field and scope bar, applied to UIKit search bars.
+enum OneUIChrome {
+    private static let styledTag = 0x0E1C
+
+    static func style(_ searchBar: UISearchBar) {
+        let field = searchBar.searchTextField
+        field.layer.cornerRadius = field.bounds.height > 0 ? field.bounds.height / 2 : 18
+        if #available(iOS 13, *) {
+            field.layer.cornerCurve = .continuous
+        }
+        field.clipsToBounds = true
+
+        if let segmented = firstSegmentedControl(in: searchBar) {
+            style(segmented)
+        }
+    }
+
+    static func style(_ segmented: UISegmentedControl) {
+        let height = segmented.bounds.height > 0 ? segmented.bounds.height : 32
+        segmented.layer.cornerRadius = height / 2
+        segmented.layer.cornerCurve = .continuous
+        segmented.clipsToBounds = true
+        guard segmented.tag != styledTag else { return }
+        segmented.tag = styledTag
+
+        segmented.backgroundColor = .tertiarySystemFill
+        let clear = UIImage()
+        let thumb = capsuleImage(
+            light: .white,
+            dark: UIColor(white: 0.39, alpha: 1),
+            height: height
+        )
+        segmented.setBackgroundImage(clear, for: .normal, barMetrics: .default)
+        segmented.setBackgroundImage(clear, for: .highlighted, barMetrics: .default)
+        segmented.setBackgroundImage(thumb, for: .selected, barMetrics: .default)
+        segmented.setBackgroundImage(thumb, for: [.selected, .highlighted], barMetrics: .default)
+        for left in [UIControl.State.normal, .selected, .highlighted] {
+            for right in [UIControl.State.normal, .selected, .highlighted] {
+                segmented.setDividerImage(clear, forLeftSegmentState: left, rightSegmentState: right, barMetrics: .default)
+            }
+        }
+        segmented.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 13, weight: .semibold)], for: .selected)
+        segmented.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 13, weight: .regular)], for: .normal)
+    }
+
+    private static func firstSegmentedControl(in view: UIView) -> UISegmentedControl? {
+        for subview in view.subviews {
+            if let segmented = subview as? UISegmentedControl { return segmented }
+            if let found = firstSegmentedControl(in: subview) { return found }
+        }
+        return nil
+    }
+
+    /// A resizable capsule with a 2pt inset, drawn separately for light and dark.
+    private static func capsuleImage(light: UIColor, dark: UIColor, height: CGFloat) -> UIImage {
+        let inset: CGFloat = 2
+        let size = CGSize(width: height + 2, height: height)
+        func draw(_ color: UIColor, _ style: UIUserInterfaceStyle) -> UIImage {
+            let format = UIGraphicsImageRendererFormat(for: UITraitCollection(userInterfaceStyle: style))
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                let rect = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+                color.setFill()
+                UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2).fill()
+            }
+        }
+        let cap = height / 2
+        let insets = UIEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
+        let asset = UIImageAsset()
+        asset.register(draw(light, .light).resizableImage(withCapInsets: insets),
+                       with: UITraitCollection(userInterfaceStyle: .light))
+        asset.register(draw(dark, .dark).resizableImage(withCapInsets: insets),
+                       with: UITraitCollection(userInterfaceStyle: .dark))
+        return asset.image(with: .current)
+    }
+}
+
+// MARK: - Card rows (One UI radius, continuous)
 
 /// Where a row sits inside its grouped section.
 enum CardRowPosition {
@@ -259,7 +359,7 @@ enum CardRowPosition {
 
 /// Rounds only the given corners; UIBezierPath uses continuous (squircle-like) curves.
 struct CardRowShape: Shape {
-    static let radius: CGFloat = 24
+    static let radius: CGFloat = OneUICorner.card
 
     var corners: UIRectCorner
 
@@ -274,7 +374,7 @@ struct CardRowShape: Shape {
 }
 
 extension View {
-    /// Draws the grouped-list row background with 24pt continuous corners at the section ends.
+    /// Draws the grouped-list row background with One UI continuous corners at the section ends.
     /// The system clips sections at a smaller radius, so the larger radius drawn here is what shows.
     func cardRow(_ position: CardRowPosition) -> some View {
         listRowBackground(

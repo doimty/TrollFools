@@ -38,7 +38,7 @@ struct OptionCell: View {
                 tintColor
                     .opacity(0.1)
                     .clipShape(RoundedRectangle(
-                        cornerRadius: 12,
+                        cornerRadius: OneUICorner.tile,
                         style: .continuous
                     ))
             )
@@ -53,17 +53,13 @@ struct OptionCell: View {
                     .accessibilityHidden(true)
 
                 if option == .detach, detachCount > 0 {
-                    ZStack {
-                        Text("\(min(detachCount, 99))")
-                            .font(.footnote)
-                            .foregroundColor(tintColor)
-                            .padding(6)
-                            .accessibilityHidden(true)
-                    }
-                    .background(
-                        Circle()
-                            .fill(tintColor.opacity(0.1))
-                    )
+                    Text("\(min(detachCount, 99))")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(tintColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(tintColor.opacity(0.12)))
+                        .accessibilityHidden(true)
                 }
             }
         }

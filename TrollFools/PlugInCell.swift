@@ -96,6 +96,7 @@ struct PlugInCell: View {
         .onChange(of: isEnabled) { value in
             ejectList.togglePlugIn(plugIn, isEnabled: value)
         }
+        .oneUIContextPreview()
         .contextMenu {
             Button(action: onReplace) {
                 Label(NSLocalizedString("Replace Plug-In", comment: ""), systemImage: "arrow.triangle.2.circlepath")

@@ -105,7 +105,13 @@ struct OptionView: View {
                 } label: {
                     Label(NSLocalizedString("Advanced Settings", comment: ""),
                           systemImage: "gear")
+                        .font(.body.weight(.medium))
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 12)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.1)))
                 }
+                .buttonStyle(PlainButtonStyle())
+                .foregroundColor(.accentColor)
             }
         }
         .padding()

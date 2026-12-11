@@ -264,6 +264,11 @@ struct AppListView: View {
                     }
                 }
             }
+            ToolbarItem(placement: .navigationBarLeading) {
+                if showsGlobalInjectionButton {
+                    globalInjectionButton
+                }
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     appList.filter.showPatchedOnly.toggle()
@@ -283,28 +288,24 @@ struct AppListView: View {
         }
     }
 
-    var globalInjectionBinding: Binding<Bool> {
-        Binding(
-            get: { appList.isGlobalInjectionOn },
-            set: { isOn in
-                if isOn {
-                    performGlobalInjection(true)
-                } else {
-                    isGlobalDisableConfirmPresented = true
-                }
+    /// Top-left SF Symbol button: tap to turn every injection off (with confirmation) or back on.
+    var globalInjectionButton: some View {
+        Button {
+            if appList.isGlobalInjectionOn {
+                isGlobalDisableConfirmPresented = true
+            } else {
+                performGlobalInjection(true)
             }
-        )
-    }
-
-    var globalInjectionRow: some View {
-        HStack {
-            Toggle(NSLocalizedString("All Injections", comment: ""), isOn: globalInjectionBinding)
-                .disabled(isGlobalInjectionBusy)
+        } label: {
             if isGlobalInjectionBusy {
                 ProgressView()
-                    .padding(.leading, 8)
+            } else {
+                Image(systemName: appList.isGlobalInjectionOn ? "bolt.circle.fill" : "bolt.slash.circle")
+                    .foregroundColor(appList.isGlobalInjectionOn ? .accentColor : .secondary)
             }
         }
+        .disabled(isGlobalInjectionBusy)
+        .accessibilityLabel(NSLocalizedString("All Injections", comment: ""))
         .alert(isPresented: $isGlobalDisableConfirmPresented) {
             Alert(
                 title: Text(NSLocalizedString("Turn Off All Injections?", comment: "")),
@@ -345,12 +346,7 @@ struct AppListView: View {
         Section {
             if showsRebuildButton {
                 rebuildButton
-                    .cardRow(showsGlobalInjectionRow ? .first : .single)
-                    .transition(.opacity)
-            }
-            if showsGlobalInjectionRow {
-                globalInjectionRow
-                    .cardRow(showsRebuildButton ? .last : .single)
+                    .cardRow(.single)
                     .transition(.opacity)
             }
         } header: {
@@ -383,8 +379,8 @@ struct AppListView: View {
         AppListModel.hasTrollStore && appList.isRebuildNeeded
     }
 
-    private var showsGlobalInjectionRow: Bool {
-        !appList.isSelectorMode && !appList.filter.isSearching && !appList.appsWithPlugIns.isEmpty
+    private var showsGlobalInjectionButton: Bool {
+        !appList.isSelectorMode && !appList.appsWithPlugIns.isEmpty
     }
 
     var rebuildButton: some View {
