@@ -498,3 +498,17 @@
 
 /* No comment provided by engineer. */
 "The recorded target is where TrollFools inserts this plug-in the next time it is enabled." = "记录的注入目标是下次启用这个插件时，TrollFools 会把它插进去的位置。";
+
+"All Injections" = "全部注入";
+
+"Turn Off All Injections?" = "关闭全部注入？";
+
+"Every plug-in in every app will be disabled. They are kept, so you can turn them back on here later." = "所有应用的插件都会被停用，但会保留下来，之后可以在这里一键恢复。";
+
+"Turn Off" = "关闭";
+
+"OK" = "好";
+
+"%d apps updated." = "已处理 %d 个应用。";
+
+"Failed: %@" = "失败：%@";

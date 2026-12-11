@@ -6,6 +6,7 @@
 //
 
 import notify
+import CocoaLumberjackSwift
 import Combine
 import OrderedCollections
 import SwiftUI
@@ -301,5 +302,85 @@ extension AppListModel {
         }
 
         return groupedApps
+    }
+}
+
+// MARK: - Global injection switch
+
+extension AppListModel {
+    /// Every eligible app, ignoring scope and search.
+    var allEligibleApplications: [App] { _allApplications }
+
+    /// Apps that currently have at least one plug-in on disk or in persistence.
+    var appsWithPlugIns: [App] {
+        _allApplications.filter { $0.isInjected || $0.hasPersistedAssets }
+    }
+
+    /// On while no app is left with plug-ins that are all switched off.
+    var isGlobalInjectionOn: Bool {
+        !_allApplications.contains { $0.hasPersistedAssets && !$0.isInjected }
+    }
+
+    private static func configuredInjector(for app: App) throws -> InjectorV3 {
+        let injector = try InjectorV3(app.url)
+        if injector.appID.isEmpty {
+            injector.appID = app.bid
+        }
+        if injector.teamID.isEmpty {
+            injector.teamID = app.teamID
+        }
+        let defaults = UserDefaults.standard
+        injector.useWeakReference = defaults.object(forKey: "UseWeakReference-\(app.bid)") as? Bool ?? true
+        injector.preferMainExecutable = defaults.object(forKey: "PreferMainExecutable-\(app.bid)") as? Bool ?? false
+        injector.useFrameworkEnumerationFallback = defaults.object(forKey: "UseFrameworkEnumerationFallback-\(app.bid)") as? Bool ?? true
+        if let raw = defaults.string(forKey: "InjectStrategy-\(app.bid)"),
+           let strategy = InjectorV3.Strategy(rawValue: raw)
+        {
+            injector.injectStrategy = strategy
+        } else {
+            injector.injectStrategy = .lexicographic
+        }
+        return injector
+    }
+
+    /// Turns every plug-in in every app off (keeping them for restore) or back on.
+    /// Runs off the main thread; `completion` gets the names of apps that failed, on main.
+    func setGlobalInjection(_ isOn: Bool, completion: @escaping (_ processed: Int, _ failedAppNames: [String]) -> Void) {
+        let apps = appsWithPlugIns
+        DispatchQueue.global(qos: .userInitiated).async {
+            var processed = 0
+            var failed = [String]()
+
+            for app in apps {
+                do {
+                    if isOn {
+                        let names = Set(InjectorV3.lastEnabledPlugInNames(bid: app.bid))
+                        guard !names.isEmpty else { continue }
+                        let enabledNames = Set(InjectorV3.main.injectedAssetURLsInBundle(app.url).map(\.lastPathComponent))
+                        let urls = InjectorV3.main.persistedAssetURLs(bid: app.bid)
+                            .filter { names.contains($0.lastPathComponent) && !enabledNames.contains($0.lastPathComponent) }
+                        guard !urls.isEmpty else { continue }
+                        let injector = try Self.configuredInjector(for: app)
+                        try injector.injectUsingStoredHosts(urls, shouldPersist: false)
+                        processed += 1
+                    } else {
+                        let enabledNames = InjectorV3.main.injectedAssetURLsInBundle(app.url).map(\.lastPathComponent)
+                        guard !enabledNames.isEmpty else { continue }
+                        InjectorV3.replaceLastEnabledPlugInNames(enabledNames, bid: app.bid)
+                        let injector = try Self.configuredInjector(for: app)
+                        try injector.ejectAll(shouldDesist: false)
+                        processed += 1
+                    }
+                } catch {
+                    DDLogError("Global injection \(isOn ? "restore" : "disable") failed for \(app.bid): \(error)", ddlog: InjectorV3.main.logger)
+                    failed.append(app.name)
+                }
+            }
+
+            DispatchQueue.main.async {
+                apps.forEach { $0.reload() }
+                completion(processed, failed)
+            }
+        }
     }
 }

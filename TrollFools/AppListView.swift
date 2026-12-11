@@ -27,6 +27,11 @@ struct AppListView: View {
 
     @State var latestVersionString: String?
 
+    @State var isGlobalInjectionBusy = false
+    @State var isGlobalDisableConfirmPresented = false
+    @State var isGlobalResultPresented = false
+    @State var globalResultMessage = ""
+
     @AppStorage("isAdvertisementHiddenV2")
     var isAdvertisementHidden: Bool = false
 
@@ -299,10 +304,72 @@ struct AppListView: View {
         }
     }
 
+    var globalInjectionBinding: Binding<Bool> {
+        Binding(
+            get: { appList.isGlobalInjectionOn },
+            set: { isOn in
+                if isOn {
+                    performGlobalInjection(true)
+                } else {
+                    isGlobalDisableConfirmPresented = true
+                }
+            }
+        )
+    }
+
+    var globalInjectionRow: some View {
+        HStack {
+            Toggle(NSLocalizedString("All Injections", comment: ""), isOn: globalInjectionBinding)
+                .disabled(isGlobalInjectionBusy)
+            if isGlobalInjectionBusy {
+                ProgressView()
+                    .padding(.leading, 8)
+            }
+        }
+        .alert(isPresented: $isGlobalDisableConfirmPresented) {
+            Alert(
+                title: Text(NSLocalizedString("Turn Off All Injections?", comment: "")),
+                message: Text(NSLocalizedString("Every plug-in in every app will be disabled. They are kept, so you can turn them back on here later.", comment: "")),
+                primaryButton: .destructive(Text(NSLocalizedString("Turn Off", comment: ""))) {
+                    performGlobalInjection(false)
+                },
+                secondaryButton: .cancel()
+            )
+        }
+        .background(
+            Color.clear
+                .alert(isPresented: $isGlobalResultPresented) {
+                    Alert(
+                        title: Text(NSLocalizedString("All Injections", comment: "")),
+                        message: Text(globalResultMessage),
+                        dismissButton: .default(Text(NSLocalizedString("OK", comment: "")))
+                    )
+                }
+        )
+    }
+
+    private func performGlobalInjection(_ isOn: Bool) {
+        guard !isGlobalInjectionBusy else { return }
+        isGlobalInjectionBusy = true
+        appList.setGlobalInjection(isOn) { processed, failed in
+            isGlobalInjectionBusy = false
+            var message = String(format: NSLocalizedString("%d apps updated.", comment: ""), processed)
+            if !failed.isEmpty {
+                message += "\n" + String(format: NSLocalizedString("Failed: %@", comment: ""), failed.joined(separator: ", "))
+            }
+            globalResultMessage = message
+            isGlobalResultPresented = true
+        }
+    }
+
     var topSection: some View {
         Section {
             if AppListModel.hasTrollStore && appList.isRebuildNeeded {
                 rebuildButton
+                    .transition(.opacity)
+            }
+            if !appList.isSelectorMode && !appList.filter.isSearching && !appList.appsWithPlugIns.isEmpty {
+                globalInjectionRow
                     .transition(.opacity)
             }
         } header: {
