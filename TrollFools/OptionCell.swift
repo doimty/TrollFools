@@ -38,7 +38,7 @@ struct OptionCell: View {
                 tintColor
                     .opacity(0.1)
                     .clipShape(RoundedRectangle(
-                        cornerRadius: 10,
+                        cornerRadius: 12,
                         style: .continuous
                     ))
             )
