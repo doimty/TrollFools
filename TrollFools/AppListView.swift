@@ -18,10 +18,14 @@ struct AppListView: View {
     @StateObject var searchViewModel = AppListSearchModel()
     @EnvironmentObject var appList: AppListModel
     @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.displayScale) private var displayScale
+    @ScaledMetric(relativeTo: .body) private var floatingFavoriteRowHeight: CGFloat = 56
 
     @State var selectorOpenedURL: URLIdentifiable? = nil
     @State var selectedIndex: String? = nil
     @State private var scopeCrossfade = ScopeCrossfade()
+    @State private var listChrome = AppListChrome()
+    @State private var floatingFavoritesFadeID = 0
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -155,7 +159,13 @@ struct AppListView: View {
                     }
                 }
                 .overlay(
-                    ScopeSwipeAnchor(crossfade: scopeCrossfade) { delta in
+                    ScopeSwipeAnchor(
+                        crossfade: scopeCrossfade,
+                        firstFavoriteRow: firstFavoriteRow,
+                        onChromeChange: { chrome in
+                            Self.withoutAnimation { listChrome = chrome }
+                        }
+                    ) { delta in
                         shiftScope(by: delta)
                     }
                     .allowsHitTesting(false)
@@ -179,9 +189,6 @@ struct AppListView: View {
     var refreshableListView: some View {
         if #available(iOS 15, *) {
             searchableListView
-                .refreshable {
-                    appList.reload()
-                }
         } else {
             searchableListView
                 .introspect(.list, on: .iOS(.v14)) { tableView in
@@ -203,15 +210,25 @@ struct AppListView: View {
 
     var searchableListView: some View {
         listView
+            .overlayPreferenceValue(ScopeBarBoundsKey.self) { bounds in
+                GeometryReader { geometry in
+                    let top = max(0, bounds.map { geometry[$0].maxY } ?? geometry.safeAreaInsets.top)
+                    let height = max(0, geometry.size.height - geometry.safeAreaInsets.bottom - top)
+                    floatingFavoritesOverlay(maxHeight: height)
+                        .padding(.top, top)
+                }
+            }
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
             .onReceive(appList.$activeScopeApps) { _ in
-                // Fires just before SwiftUI applies the new scope's rows, in the same commit.
-                scopeCrossfade.fireIfArmed()
+                // Replace the floating rows in the same update as the list crossfade.
+                if scopeCrossfade.fireIfArmed(), canFloatFavorites, listChrome.favoriteCardInsets != nil {
+                    floatingFavoritesFadeID += 1
+                }
             }
             .onReceive(searchViewModel.$searchScopeIndex) {
-                appList.activeScope = Scope(rawValue: $0) ?? .all
+                changeScope(to: Scope(rawValue: $0) ?? .all)
             }
             .floatingSearch(
                 text: $searchViewModel.searchKeyword,
@@ -221,30 +238,43 @@ struct AppListView: View {
             )
     }
 
-    /// Capsule scope picker; replaces the search bar's scope bar.
-    var scopeRow: some View {
+    var scopePicker: some View {
         CapsuleSegmentedControl(
             selection: Binding(
                 get: { appList.activeScope.rawValue },
                 set: { index in
-                    if searchViewModel.searchScopeIndex != index {
-                        searchViewModel.searchScopeIndex = index
-                    }
-                    if let scope = Scope(rawValue: index), appList.activeScope != scope {
-                        scopeCrossfade.arm()
-                        Self.withoutAnimation { appList.activeScope = scope }
+                    if let scope = Scope(rawValue: index) {
+                        selectScope(scope)
                     }
                 }
             ),
             titles: Scope.allCases.map { $0.localizedShortName }
         )
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-        .listRowBackground(Color.clear)
     }
 
+    @available(iOS 15, *)
+    private var stickyScopeBar: some View {
+        scopePicker
+            .padding(.horizontal, 20)
+            .padding(.vertical, 6)
+            .background(Color(.systemGroupedBackground))
+            .overlay(alignment: .bottom) {
+                if listChrome.showsScopeSeparator {
+                    Color(.separator)
+                        .frame(height: 1 / displayScale)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .anchorPreference(key: ScopeBarBoundsKey.self, value: .bounds) { $0 }
+    }
+
+    @ViewBuilder
     var listView: some View {
-        List {
-            topSection
+        let list = List {
+            if hasTopSection {
+                topSection
+            }
 
             favoritesSection
 
@@ -292,6 +322,23 @@ struct AppListView: View {
                 }
                 .accessibilityLabel(NSLocalizedString("Show Patched Only", comment: ""))
             }
+        }
+
+        if #available(iOS 15, *) {
+            let refreshableList = list.refreshable { appList.reload() }
+            if #available(iOS 15.2, *) {
+                refreshableList.safeAreaInset(edge: .top, spacing: 0) {
+                    stickyScopeBar
+                }
+            } else {
+                // Early iOS 15 lists did not reserve space for safe-area insets.
+                VStack(spacing: 0) {
+                    stickyScopeBar
+                    refreshableList
+                }
+            }
+        } else {
+            list
         }
     }
 
@@ -352,7 +399,20 @@ struct AppListView: View {
 
     var topSection: some View {
         Section {
-            scopeRow
+            if #available(iOS 15, *) {
+                if !showsRebuildButton {
+                    topSectionNotes
+                        .buttonStyle(BorderlessButtonStyle())
+                        // Notes pad themselves like a footer; no extra row inset.
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            } else {
+                scopePicker
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+            }
 
             if showsRebuildButton {
                 rebuildButton
@@ -360,25 +420,54 @@ struct AppListView: View {
                     .transition(.opacity)
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if appList.activeScope == .all && latestVersionString != nil {
-                    upgradeButton
-                        .transition(.opacity)
+            if #available(iOS 15, *) {
+                if showsRebuildButton {
+                    topSectionNotes
                 }
-
-                if !appList.filter.isSearching && !appList.filter.showPatchedOnly && !appList.isRebuildNeeded {
-                    paddedHeaderFooterText(
-                        appList.activeScope == .system
-                            ? NSLocalizedString("Only removable system applications are eligible and listed.", comment: "")
-                            : (appList.activeScope != .troll && appList.unsupportedCount > 0
-                                ? String(format: NSLocalizedString("And %d more unsupported user applications.", comment: ""), appList.unsupportedCount)
-                                : "")
-                    )
-                    .transition(.opacity)
-                }
+            } else {
+                topSectionNotes
             }
         }
         .id("TopSection")
+    }
+
+    private var hasTopSection: Bool {
+        if #available(iOS 15, *) {
+            return showsRebuildButton || showsUpgradeButton || topSectionMessage != nil
+        }
+        return true
+    }
+
+    private var topSectionNotes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showsUpgradeButton {
+                upgradeButton
+                    .transition(.opacity)
+            }
+
+            if let message = topSectionMessage {
+                paddedHeaderFooterText(message)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var showsUpgradeButton: Bool {
+        appList.activeScope == .all && latestVersionString != nil
+    }
+
+    private var topSectionMessage: String? {
+        guard !appList.filter.isSearching, !appList.filter.showPatchedOnly, !appList.isRebuildNeeded else {
+            return nil
+        }
+        if appList.activeScope == .system {
+            return NSLocalizedString("Only removable system applications are eligible and listed.", comment: "")
+        }
+        if appList.activeScope != .troll, appList.unsupportedCount > 0 {
+            return String(format: NSLocalizedString("And %d more unsupported user applications.", comment: ""), appList.unsupportedCount)
+        }
+        if #available(iOS 15, *) { return nil }
+        return ""
     }
 
     private var showsRebuildButton: Bool {
@@ -439,6 +528,62 @@ struct AppListView: View {
             }
             .id("AppSection-Favorites")
         }
+    }
+
+    private var canFloatFavorites: Bool {
+        !appList.isSelectorMode && appList.filter.searchKeyword.isEmpty && !appList.favoriteApps.isEmpty
+    }
+
+    private var firstFavoriteRow: IndexPath? {
+        guard canFloatFavorites else { return nil }
+        return IndexPath(row: 0, section: hasTopSection ? 1 : 0)
+    }
+
+    private func floatingFavoritesOverlay(maxHeight: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            if canFloatFavorites, let insets = listChrome.favoriteCardInsets, maxHeight > 0 {
+                floatingFavoritesCard(maxHeight: maxHeight)
+                    .padding(insets)
+                    .id(floatingFavoritesFadeID)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: ScopeCrossfade.duration), value: floatingFavoritesFadeID)
+    }
+
+    private func floatingFavoritesCard(maxHeight: CGFloat) -> some View {
+        let favorites = appList.favoriteApps
+        let rowHeight = max(44, floatingFavoriteRowHeight)
+        let height = min(CGFloat(min(3, favorites.count)) * rowHeight, maxHeight)
+        let shape = RoundedRectangle(cornerRadius: OneUICorner.card, style: .continuous)
+        let rows = LazyVStack(spacing: 0) {
+            ForEach(Array(favorites.enumerated()), id: \.element.favoriteRowID) { index, app in
+                appNavigationLink(app)
+                    .buttonStyle(FloatingFavoriteLinkStyle(height: rowHeight))
+                    .overlay(
+                        Group {
+                            if index < favorites.count - 1 {
+                                Divider().padding(.leading, 16 + 32 + 12)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true),
+                        alignment: .bottom
+                    )
+            }
+        }
+
+        return Group {
+            if CGFloat(favorites.count) * rowHeight > height {
+                ScrollView { rows }
+                    .frame(height: height)
+            } else {
+                rows
+            }
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(shape)
+        .shadow(color: .black.opacity(0.16), radius: 10, x: 0, y: 3)
     }
 
     var appSections: some View {
@@ -548,30 +693,29 @@ struct AppListView: View {
 
     private static let scopeChangeFeedback = UISelectionFeedbackGenerator()
 
-    /// Index the scope bar would land on after moving by `delta`, wrapping at both ends.
-    /// A negative delta goes to the previous scope.
-    private func scopeIndex(shiftingBy delta: Int) -> (index: Int, scope: Scope)? {
-        let scopes = Scope.allCases
-        let count = scopes.count
-        guard count > 1, let current = scopes.firstIndex(of: appList.activeScope) else { return nil }
-        let next = (current + delta % count + count) % count
-        guard let scope = Scope(rawValue: next) else { return nil }
-        return (next, scope)
-    }
-
     /// Moves the scope bar by one segment, wrapping past either end.
     private func shiftScope(by delta: Int) {
-        guard let next = scopeIndex(shiftingBy: delta) else { return }
+        let scopes = Scope.allCases
+        let count = scopes.count
+        guard count > 1, let current = scopes.firstIndex(of: appList.activeScope) else { return }
+        let next = (current + delta % count + count) % count
         let feedback = Self.scopeChangeFeedback
         feedback.selectionChanged()
         feedback.prepare()
-        if searchViewModel.searchScopeIndex != next.index {
-            searchViewModel.searchScopeIndex = next.index
+        selectScope(scopes[next])
+    }
+
+    private func selectScope(_ scope: Scope) {
+        changeScope(to: scope)
+        if searchViewModel.searchScopeIndex != scope.rawValue {
+            searchViewModel.searchScopeIndex = scope.rawValue
         }
-        if appList.activeScope != next.scope {
-            scopeCrossfade.arm()
-            Self.withoutAnimation { appList.activeScope = next.scope }
-        }
+    }
+
+    private func changeScope(to scope: Scope) {
+        guard appList.activeScope != scope else { return }
+        scopeCrossfade.arm()
+        Self.withoutAnimation { appList.activeScope = scope }
     }
 
     /// Scope switches swap the whole list; animating that makes the pinned card fly around.
@@ -594,9 +738,40 @@ struct AppListView: View {
     }
 }
 
-/// Native-style scope switch: the whole list cross-dissolves (~0.2s) like a system
-/// segmented switch. Rows never move, so nothing flies between sections.
+private struct ScopeBarBoundsKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+private struct AppListChrome: Equatable {
+    var showsScopeSeparator = false
+    var favoriteCardInsets: EdgeInsets?
+}
+
+private struct FloatingFavoriteLinkStyle: ButtonStyle {
+    let height: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.label.foregroundColor(.primary)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(Color(.tertiaryLabel))
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: height)
+        .contentShape(Rectangle())
+        .background(configuration.isPressed ? Color(.tertiarySystemFill) : Color.clear)
+    }
+}
+
+/// Fade the list's rows while SwiftUI applies the new scope.
 private final class ScopeCrossfade {
+    static let duration = 0.2
     weak var coordinator: ScopeSwipeAnchor.Coordinator?
     private var isArmed = false
 
@@ -604,15 +779,17 @@ private final class ScopeCrossfade {
         isArmed = true
     }
 
-    func fireIfArmed() {
-        guard isArmed else { return }
+    func fireIfArmed() -> Bool {
+        guard isArmed else { return false }
         isArmed = false
-        guard let layer = coordinator?.scrollView?.layer else { return }
-        let fade = CATransition()
-        fade.type = .fade
-        fade.duration = 0.2
-        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(fade, forKey: "scopeCrossfade")
+        if let layer = coordinator?.scrollView?.layer {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = Self.duration
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(fade, forKey: "scopeCrossfade")
+        }
+        return true
     }
 }
 
@@ -767,6 +944,8 @@ private final class ScopeSwipeGestureRecognizer: UIGestureRecognizer {
 /// changes the scope bar. Vertical scrolling and row swipe actions stay intact.
 private struct ScopeSwipeAnchor: UIViewRepresentable {
     var crossfade: ScopeCrossfade
+    var firstFavoriteRow: IndexPath?
+    var onChromeChange: (AppListChrome) -> Void
     var onShift: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -781,6 +960,8 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: AnchorView, context: Context) {
         context.coordinator.onShift = onShift
+        context.coordinator.firstFavoriteRow = firstFavoriteRow
+        context.coordinator.onChromeChange = onChromeChange
         crossfade.coordinator = context.coordinator
         uiView.coordinator = context.coordinator
         uiView.attachIfPossible()
@@ -815,6 +996,11 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
             attachIfPossible()
         }
 
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            attachIfPossible()
+        }
+
         func attachIfPossible() {
             guard window != nil else { return }
             coordinator?.attach(from: self)
@@ -823,8 +1009,15 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var onShift: ((Int) -> Void)?
+        var firstFavoriteRow: IndexPath?
+        var onChromeChange: ((AppListChrome) -> Void)?
 
         private(set) weak var scrollView: UIScrollView?
+        private weak var anchor: UIView?
+        private weak var styledNavigationItem: UINavigationItem?
+        private var scrollObservations: [NSKeyValueObservation] = []
+        private var chromeUpdateScheduled = false
+        private var chrome = AppListChrome()
         private var pan: ScopeSwipeGestureRecognizer?
         private var lockedOffsetY: CGFloat?
         private var lockedHorizontal = false
@@ -841,11 +1034,14 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
         }
 
         func attach(from anchor: UIView) {
+            self.anchor = anchor
+            scheduleChromeUpdate()
             if let scrollView, pan?.view === scrollView {
                 return
             }
             if scrollView != nil, pan?.view == nil {
                 self.scrollView = nil
+                scrollObservations.removeAll()
                 locateAttempts = 0
             }
             // Ignore passes that happen before the list column has a real size.
@@ -877,6 +1073,101 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
             scrollView.addGestureRecognizer(pan)
             self.pan = pan
             self.scrollView = scrollView
+            scrollObservations = [
+                scrollView.observe(\.contentOffset) { [weak self] _, _ in self?.scheduleChromeUpdate() },
+                scrollView.observe(\.contentSize) { [weak self] _, _ in self?.scheduleChromeUpdate() },
+                scrollView.observe(\.adjustedContentInset) { [weak self] _, _ in self?.scheduleChromeUpdate() }
+            ]
+        }
+
+        @available(iOS 15, *)
+        private func styleNavigationItem(from anchor: UIView) {
+            var responder: UIResponder? = anchor
+            while let current = responder {
+                if let controller = current as? UIViewController, controller.parent is UINavigationController {
+                    // Style this screen's item so the appearance stays local to the list.
+                    let item = controller.navigationItem
+                    let appearance = UINavigationBarAppearance()
+                    appearance.configureWithOpaqueBackground()
+                    appearance.backgroundColor = .systemGroupedBackground
+                    appearance.shadowColor = .clear
+                    styledNavigationItem = item
+                    item.standardAppearance = appearance
+                    item.scrollEdgeAppearance = appearance
+                    item.compactAppearance = appearance
+                    item.compactScrollEdgeAppearance = appearance
+                    return
+                }
+                let parent: UIResponder? = (current as? UIViewController)?.parent
+                responder = parent ?? current.next
+            }
+        }
+
+        private func scheduleChromeUpdate() {
+            guard !chromeUpdateScheduled else { return }
+            chromeUpdateScheduled = true
+            // Read the list after layout, including while UIKit is tracking a drag.
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                guard let self else { return }
+                self.chromeUpdateScheduled = false
+                self.updateChrome()
+            }
+        }
+
+        private func updateChrome() {
+            guard let anchor, let window = anchor.window else { return }
+            if #available(iOS 15, *), styledNavigationItem == nil {
+                styleNavigationItem(from: anchor)
+            }
+            guard let scrollView, scrollView.window === window else { return }
+            let top = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+            var updated = AppListChrome()
+            if #available(iOS 15, *) {
+                updated.showsScopeSeparator = top > 0.5
+            }
+            if let firstFavoriteRow, let frame = rowFrame(at: firstFavoriteRow, in: scrollView),
+               frame.height > 0, top > frame.minY + 0.5 {
+                updated.favoriteCardInsets = cardInsets(in: scrollView, relativeTo: anchor)
+            }
+            guard chrome != updated else { return }
+            chrome = updated
+            onChromeChange?(updated)
+        }
+
+        // Favorites lead the list after the optional top section. Use layout geometry
+        // so the first row's position remains available after its cell scrolls away.
+        private func rowFrame(at indexPath: IndexPath, in scrollView: UIScrollView) -> CGRect? {
+            if let table = scrollView as? UITableView,
+               indexPath.section < table.numberOfSections, table.numberOfRows(inSection: indexPath.section) > 0 {
+                return table.rectForRow(at: indexPath)
+            }
+            if let collection = scrollView as? UICollectionView,
+               indexPath.section < collection.numberOfSections, collection.numberOfItems(inSection: indexPath.section) > 0 {
+                return collection.layoutAttributesForItem(at: indexPath)?.frame
+            }
+            return nil
+        }
+
+        private func cardInsets(in scrollView: UIScrollView, relativeTo anchor: UIView) -> EdgeInsets {
+            let cell: UIView?
+            if let table = scrollView as? UITableView {
+                cell = table.visibleCells.first
+            } else {
+                cell = (scrollView as? UICollectionView)?.visibleCells.first
+            }
+
+            let viewport = scrollView.convert(scrollView.bounds, to: anchor)
+            var row = viewport.inset(by: scrollView.layoutMargins)
+            if let cell, cell.bounds.width > 0, cell.bounds.width < viewport.width - 0.5 {
+                row = cell.convert(cell.bounds, to: anchor)
+                if row.minX <= viewport.minX + 0.5 {
+                    row.origin.x = viewport.midX - row.width / 2
+                }
+            }
+            let left = max(0, row.minX - anchor.bounds.minX)
+            let right = max(0, anchor.bounds.maxX - row.maxX)
+            let isRTL = scrollView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            return EdgeInsets(top: 0, leading: isRTL ? right : left, bottom: 0, trailing: isRTL ? left : right)
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
