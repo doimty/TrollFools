@@ -459,3 +459,17 @@
 
 /* No comment provided by engineer. */
 "The recorded target is where TrollFools inserts this plug-in the next time it is enabled." = "Đích đã ghi là nơi TrollFools sẽ chèn plugin này vào lần bật tiếp theo.";
+
+"All Injections" = "Tất cả tiêm";
+
+"Turn Off All Injections?" = "Tắt tất cả tiêm?";
+
+"Every plug-in in every app will be disabled. They are kept, so you can turn them back on here later." = "Mọi plug-in trong mọi ứng dụng sẽ bị tắt. Chúng vẫn được giữ lại để bạn bật lại tại đây sau.";
+
+"Turn Off" = "Tắt";
+
+"OK" = "OK";
+
+"%d apps updated." = "Đã cập nhật %d ứng dụng.";
+
+"Failed: %@" = "Thất bại: %@";

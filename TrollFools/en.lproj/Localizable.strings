@@ -459,3 +459,17 @@
 
 /* No comment provided by engineer. */
 "The recorded target is where TrollFools inserts this plug-in the next time it is enabled." = "The recorded target is where TrollFools inserts this plug-in the next time it is enabled.";
+
+"All Injections" = "All Injections";
+
+"Turn Off All Injections?" = "Turn Off All Injections?";
+
+"Every plug-in in every app will be disabled. They are kept, so you can turn them back on here later." = "Every plug-in in every app will be disabled. They are kept, so you can turn them back on here later.";
+
+"Turn Off" = "Turn Off";
+
+"OK" = "OK";
+
+"%d apps updated." = "%d apps updated.";
+
+"Failed: %@" = "Failed: %@";
