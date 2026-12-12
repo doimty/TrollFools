@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 264 (2026-12-12)
+
+修复选好插件后注入页偶尔自动弹回、要注入两次才成功的问题。
+
+------
+
+## 4.4.3 Build 264 (2026-12-12) [EN]
+
+Fixed the inject page sometimes popping straight back after picking plug-ins, which made you inject twice.
+
+------
+
 ## 4.4.3 Build 263 (2026-12-12)
 
 分段切换改回 0.2 秒整体淡入淡出，卡片不再飞来飞去；版本号升到 4.4.3。

@@ -39,15 +39,13 @@ struct OptionView: View {
                     presenting: temporaryResult
                 ) { result in
                     Button {
-                        importerResult = result
-                        isImporterSelected = true
+                        pushInject(result)
                     } label: {
                         Text(NSLocalizedString("Continue", comment: ""))
                     }
                     Button(role: .destructive) {
-                        importerResult = result
-                        isImporterSelected = true
                         isWarningHidden = true
+                        pushInject(result)
                     } label: {
                         Text(NSLocalizedString("Continue and Don’t Show Again", comment: ""))
                     }
@@ -131,6 +129,9 @@ struct OptionView: View {
                     }
                 }
             } label: { }
+            // iOS 14.5+ pops a NavigationLink right after pushing it when its view
+            // holds exactly two links; a third empty link keeps the push alive.
+            NavigationLink(destination: EmptyView()) { EmptyView() }
         })
         .onAppear {
             recalculatePlugInCount()
@@ -159,8 +160,7 @@ struct OptionView: View {
                 }
                 fallthrough
             case .failure:
-                importerResult = result
-                isImporterSelected = true
+                pushInject(result)
             }
         }
         .sheet(isPresented: $isSettingsPresented) {
@@ -192,6 +192,17 @@ struct OptionView: View {
             fatalError("No debian package found.")
         }
         return String(format: NSLocalizedString("You’ve selected at least one Debian Package “%@”. We’re here to remind you that it will not work as it was in a jailbroken environment. Please make sure you know what you’re doing.", comment: ""), firstDylibName)
+    }
+
+    /// Push the inject page only after the file picker or the warning alert has
+    /// finished dismissing. Pushing during that dismissal sometimes gets undone
+    /// right away, which is why an injection could bounce back to this page.
+    private func pushInject(_ result: Result<[URL], any Error>) {
+        importerResult = result
+        isImporterSelected = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            isImporterSelected = true
+        }
     }
 
     private func recalculatePlugInCount() {
