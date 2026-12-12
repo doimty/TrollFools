@@ -25,6 +25,9 @@ struct AppListView: View {
     @State private var isAutoOpenReady = false
     @State private var autoOpenedApp: App?
 
+    @EnvironmentObject var openedURLInbox: OpenedURLInbox
+    @State private var isReadyToPresent = false
+
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
 
@@ -101,27 +104,20 @@ struct AppListView: View {
             .sheet(item: $selectorOpenedURL) { urlWrapper in
                 SelectorAppListView(selectorURL: urlWrapper.url)
             }
-            .onOpenURL { url in
-                let ext = url.pathExtension.lowercased()
-                guard url.isFileURL,
-                      ext == "dylib" || ext == "deb" || ext == "zip"
-                else {
-                    return
-                }
-
-                let urlIdent = URLIdentifiable(url: preprocessURL(url))
-                if #available(iOS 15, *) {
-                    if !isWarningHidden && ext == "deb" {
-                        temporaryOpenedURL = urlIdent
-                        isWarningPresented = true
-                        return
-                    }
-                }
-
-                selectorOpenedURL = urlIdent
+            .onChange(of: openedURLInbox.pendingURL) { _ in
+                deliverPendingURL()
             }
             .onAppear {
                 Self.scopeChangeFeedback.prepare()
+
+                // A sheet set during the first layout of a cold launch is silently dropped,
+                // so hold the opened file until the window is up.
+                if !isReadyToPresent {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isReadyToPresent = true
+                        deliverPendingURL()
+                    }
+                }
 
                 CheckUpdateManager.shared.checkUpdateIfNeeded { latestVersion, _ in
                     DispatchQueue.main.async {
@@ -650,6 +646,34 @@ struct AppListView: View {
         }
     }
 
+    private func deliverPendingURL() {
+        // Only the main list takes opened files; the selector sheet's list leaves them alone.
+        guard isReadyToPresent, !appList.isSelectorMode,
+              let url = openedURLInbox.pendingURL else { return }
+        openedURLInbox.pendingURL = nil
+        handleOpenedURL(url)
+    }
+
+    private func handleOpenedURL(_ url: URL) {
+        let ext = url.pathExtension.lowercased()
+        guard url.isFileURL,
+              ext == "dylib" || ext == "deb" || ext == "zip"
+        else {
+            return
+        }
+
+        let urlIdent = URLIdentifiable(url: preprocessURL(url))
+        if #available(iOS 15, *) {
+            if !isWarningHidden && ext == "deb" {
+                temporaryOpenedURL = urlIdent
+                isWarningPresented = true
+                return
+            }
+        }
+
+        selectorOpenedURL = urlIdent
+    }
+
     private func preprocessURL(_ url: URL) -> URL {
         let isInbox = url.path.contains("/Documents/Inbox/")
         guard isInbox else {
@@ -771,6 +795,7 @@ private struct SelectorAppListView: View {
     var body: some View {
         AppListView()
             .environmentObject(appList)
+            .environmentObject(OpenedURLInbox.shared)
     }
 }
 

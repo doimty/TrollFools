@@ -7,6 +7,14 @@
 
 import SwiftUI
 
+/// Holds a file handed to TrollFools ("Open in" / copy to) until the app list can present it.
+/// At cold launch the URL arrives before the window can show a sheet, so it waits here.
+final class OpenedURLInbox: ObservableObject {
+    static let shared = OpenedURLInbox()
+
+    @Published var pendingURL: URL?
+}
+
 @main
 struct TrollFoolsApp: SwiftUI.App {
 
@@ -30,6 +38,10 @@ struct TrollFoolsApp: SwiftUI.App {
                 }
             }
             .animation(.easeInOut, value: isDisclaimerHidden)
+            .environmentObject(OpenedURLInbox.shared)
+            .onOpenURL { url in
+                OpenedURLInbox.shared.pendingURL = url
+            }
         }
     }
 }

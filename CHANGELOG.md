@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 268 (2026-12-12)
+
+修复冷启动时“拷贝到 / 用 TrollFools 打开”插件会停在主页、要再拷贝一次才进入注入：启动瞬间弹出的选择页会被系统丢掉。现在先暂存收到的文件，等界面就绪后再弹出（显示免责声明时收到的文件也不会丢）。
+
+------
+
+## 4.4.3 Build 268 (2026-12-12) [EN]
+
+Fixed cold-launch "Copy to / Open in TrollFools" stopping on the app list until the file was sent a second time: the selector sheet set during the first layout was dropped. The opened file is now held until the window is ready (also when the disclaimer is showing).
+
+------
+
 ## 4.4.3 Build 267 (2026-12-12)
 
 - 新增插件目标解析：用 TrollFools 打开 deb / zip / dylib 时，后台读取其中的过滤 plist（Filter.Bundles / Executables），列表顶部显示“插件目标应用”；只有一个目标时自动进入它的注入页（高级选项里可关闭）。
