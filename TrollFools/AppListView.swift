@@ -163,7 +163,8 @@ struct AppListView: View {
                 )
                 .onChange(of: selectedIndex) { index in
                     if let index {
-                        reader.scrollTo("AppSection-\(index)", anchor: .center)
+                        let isFirst = appList.favoriteApps.isEmpty && appList.activeScopeApps.keys.first == index
+                        reader.scrollTo(isFirst ? Self.leadingSectionID : "AppSection-\(index)", anchor: .center)
                     }
                 }
             }
@@ -347,34 +348,52 @@ struct AppListView: View {
         }
     }
 
+    @ViewBuilder
     var topSection: some View {
-        Section {
+        if showsRebuildButton || showsUpgradeNote {
+            Section {
+                if showsRebuildButton {
+                    rebuildButton
+                        .cardRow(.single)
+                        .transition(.opacity)
+                }
+
+                if showsUpgradeNote {
+                    upgradeButton
+                        .topNoteRow()
+                        .transition(.opacity)
+                }
+            }
+            .id("TopSection")
+        }
+    }
+
+    /// Scope bar, the scope note and the first section's title, drawn as one header.
+    /// Living in the first section's header (instead of a section of its own) removes
+    /// the system gap between sections, which iOS 15/16 offer no way to shrink.
+    func leadingHeader(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             scopeRow
 
-            if showsRebuildButton {
-                rebuildButton
-                    .cardRow(.single)
-                    .transition(.opacity)
-            }
+            // Always one reserved line and never animated: the text changes with the
+            // scope, and letting the list animation resize or fade it made the list flash.
+            Text(scopeNote.isEmpty ? " " : scopeNote)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .transaction { $0.animation = nil }
 
-            // Notes sit in a plain row right under the scope bar instead of the section
-            // footer: a footer adds its own padding on top of the gap before the first
-            // letter header, which left a large blank band.
-            if showsUpgradeNote {
-                upgradeButton
-                    .topNoteRow()
-                    .transition(.opacity)
-            }
-
-            if !scopeNote.isEmpty {
-                Text(scopeNote)
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .topNoteRow()
-                    .transition(.opacity)
-            }
+            Text(title)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .textCase(nil)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
         }
-        .id("TopSection")
+        .listRowInsets(EdgeInsets())
     }
 
     private var showsUpgradeNote: Bool {
@@ -447,16 +466,22 @@ struct AppListView: View {
                         .cardRow(index: index, count: appList.favoriteApps.count)
                 }
             } header: {
-                paddedHeaderFooterText(NSLocalizedString("Favorites", comment: ""))
-                    .textCase(.none)
+                leadingHeader(NSLocalizedString("Favorites", comment: ""))
             }
             .id("AppSection-Favorites")
         }
     }
 
     var appSections: some View {
-        ForEach(appList.activeScopeApps.isEmpty ? ["_"] : Array(appList.activeScopeApps.keys), id: \.self) { sectionKey in
-            appSection(forKey: sectionKey)
+        let keys = appList.activeScopeApps.isEmpty ? ["_"] : Array(appList.activeScopeApps.keys)
+        let leadsList = appList.favoriteApps.isEmpty
+        // The first section keeps one identity across scopes, so the scope bar in its
+        // header stays the same view while its rows animate.
+        let rows = keys.enumerated().map { index, key in
+            LeadableSectionKey(key: key, isLeading: leadsList && index == 0)
+        }
+        return ForEach(rows, id: \.identity) { row in
+            appSection(forKey: row.key, isLeading: row.isLeading)
         }
     }
 
@@ -477,7 +502,7 @@ struct AppListView: View {
         }
     }
 
-    func appSection(forKey sectionKey: String) -> some View {
+    func appSection(forKey sectionKey: String, isLeading: Bool) -> some View {
         let apps = appList.activeScopeApps[sectionKey] ?? []
 
         return Section {
@@ -487,19 +512,26 @@ struct AppListView: View {
                     .cardRow(index: index, count: apps.count)
             }
         } header: {
-            if sectionKey == "_" {
-                paddedHeaderFooterText(NSLocalizedString("No Applications", comment: ""))
+            let title = sectionKey == "_"
+                ? NSLocalizedString("No Applications", comment: "")
+                : (sectionKey == selectedIndex ? "→ \(sectionKey)" : sectionKey)
+            if isLeading {
+                leadingHeader(title)
+            } else if sectionKey == "_" {
+                paddedHeaderFooterText(title)
                     .textCase(.none)
             } else {
-                paddedHeaderFooterText(sectionKey == selectedIndex ? "→ \(sectionKey)" : sectionKey)
+                paddedHeaderFooterText(title)
             }
         } footer: {
             if (sectionKey == "_" || sectionKey == appList.activeScopeApps.keys.last) && !appList.isSelectorMode && !appList.filter.isSearching {
                 footer
             }
         }
-        .id("AppSection-\(sectionKey)")
+        .id(isLeading ? Self.leadingSectionID : "AppSection-\(sectionKey)")
     }
+
+    private static let leadingSectionID = "AppSection-Leading"
 
     @ViewBuilder
     var footer: some View {
@@ -605,6 +637,13 @@ private extension View {
             row
         }
     }
+}
+
+private struct LeadableSectionKey {
+    let key: String
+    let isLeading: Bool
+    /// The leading section keeps one identity whatever its letter is.
+    var identity: String { isLeading ? "\u{1}leading" : key }
 }
 
 private extension App {

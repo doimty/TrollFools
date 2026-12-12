@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.2 Build 262 (2026-12-12)
+
+分段栏、提示文案和第一个分组标题合成一个整体，去掉中间的大段空白；切换分段时提示文案不再闪。
+
+------
+
+## 4.4.2 Build 262 (2026-12-12) [EN]
+
+The scope bar, its note and the first section title now sit together with no blank band between them; the note no longer flashes when switching scopes.
+
+------
+
 ## 4.4.2 Build 261 (2026-12-12)
 
 去掉应用列表顶部“另有 N 个不支持的应用”下方的大块留白；注入目标和注入策略的选择页改成圆角卡片；分段切换恢复原版动画。
