@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 265 (2026-12-12)
+
+修复目标应用正在运行时注入会弹回列表：注入会结束该应用，系统随之通知应用列表变化，列表整体刷新把页面顶回去了。现在进入应用页面期间推迟刷新，回到列表再更新。
+
+------
+
+## 4.4.3 Build 265 (2026-12-12) [EN]
+
+Fixed injecting into a running app bouncing back to the list: killing the app made LaunchServices post a change and the list rebuilt under the open page. The list now waits until you are back on it before refreshing.
+
+------
+
 ## 4.4.3 Build 264 (2026-12-12)
 
 修复选好插件后注入页偶尔自动弹回、要注入两次才成功的问题。

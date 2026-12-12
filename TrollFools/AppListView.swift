@@ -244,6 +244,14 @@ struct AppListView: View {
     }
 
     var listView: some View {
+        listContent
+            .onAppear {
+                // Back on the list: apply the filters held while an app page was open.
+                appList.releaseFilter()
+            }
+    }
+
+    var listContent: some View {
         List {
             topSection
 
@@ -491,10 +499,16 @@ struct AppListView: View {
 
     func appNavigationLink(_ app: App) -> some View {
         NavigationLink {
-            if appList.isSelectorMode, let selectorURL = appList.selectorURL {
-                InjectEntryView(app, urlList: [selectorURL])
-            } else {
-                OptionView(app)
+            Group {
+                if appList.isSelectorMode, let selectorURL = appList.selectorURL {
+                    InjectEntryView(app, urlList: [selectorURL])
+                } else {
+                    OptionView(app)
+                }
+            }
+            .onAppear {
+                // iPad shows the page in a split column, so the row is never popped there.
+                if !isPad { appList.holdFilter() }
             }
         } label: {
             if #available(iOS 16, *) {

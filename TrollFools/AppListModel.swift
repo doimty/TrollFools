@@ -78,6 +78,32 @@ final class AppListModel: ObservableObject {
     private var darwinNotifyToken: Int32 = NOTIFY_TOKEN_INVALID
     private var isFilterScheduled = false
 
+    /// While an app's page is pushed on iPhone, rows must not change section:
+    /// moving a row (e.g. into the Injected section after the first injection)
+    /// destroys its NavigationLink and pops the whole page back to the list.
+    /// Killing a running target app also makes LaunchServices post
+    /// ApplicationsChanged, and the full reload it triggers rebuilds every row.
+    /// Filters and reloads asked for meanwhile run once the list is visible again.
+    private var isFilterHeld = false
+    private var hasHeldFilter = false
+    private var hasHeldReload = false
+
+    func holdFilter() {
+        isFilterHeld = true
+    }
+
+    func releaseFilter() {
+        isFilterHeld = false
+        if hasHeldReload {
+            hasHeldReload = false
+            hasHeldFilter = false
+            reload()
+        } else if hasHeldFilter {
+            hasHeldFilter = false
+            schedulePerformFilter()
+        }
+    }
+
     init(selectorURL: URL? = nil) {
         self.selectorURL = selectorURL
         favoriteBids = UserDefaults.standard.stringArray(forKey: Self.favoriteBidsStorageKey) ?? []
@@ -107,7 +133,12 @@ final class AppListModel: ObservableObject {
         applicationChanged
             .throttle(for: 0.5, scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in
-                self?.reload()
+                guard let self else { return }
+                if self.isFilterHeld {
+                    self.hasHeldReload = true
+                } else {
+                    self.reload()
+                }
             }
             .store(in: &cancellables)
 
@@ -137,6 +168,10 @@ final class AppListModel: ObservableObject {
     /// `DispatchQueue.main` does not drain during scroll tracking, which held
     /// the new scope until the finger lifted.
     func schedulePerformFilter() {
+        if isFilterHeld {
+            hasHeldFilter = true
+            return
+        }
         guard !isFilterScheduled else { return }
         isFilterScheduled = true
         RunLoop.main.perform(inModes: [.common]) { [weak self] in
