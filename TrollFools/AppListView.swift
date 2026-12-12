@@ -27,6 +27,7 @@ struct AppListView: View {
 
     @EnvironmentObject var openedURLInbox: OpenedURLInbox
     @State private var isReadyToPresent = false
+    @State private var isSelectorSheetShown = false
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -103,6 +104,8 @@ struct AppListView: View {
         styledNavigationView
             .sheet(item: $selectorOpenedURL) { urlWrapper in
                 SelectorAppListView(selectorURL: urlWrapper.url)
+                    .onAppear { isSelectorSheetShown = true }
+                    .onDisappear { isSelectorSheetShown = false }
             }
             .onChange(of: openedURLInbox.pendingURL) { _ in
                 deliverPendingURL()
@@ -111,12 +114,9 @@ struct AppListView: View {
                 Self.scopeChangeFeedback.prepare()
 
                 // A sheet set during the first layout of a cold launch is silently dropped,
-                // so hold the opened file until the window is up.
+                // so hold the opened file until the window is key and active.
                 if !isReadyToPresent {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                        isReadyToPresent = true
-                        deliverPendingURL()
-                    }
+                    waitForPresentableWindow(attempt: 0)
                 }
 
                 CheckUpdateManager.shared.checkUpdateIfNeeded { latestVersion, _ in
@@ -672,6 +672,32 @@ struct AppListView: View {
         }
 
         selectorOpenedURL = urlIdent
+
+        // Safety net: if the system still dropped the sheet, present it once more.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard !isSelectorSheetShown, selectorOpenedURL?.id == urlIdent.id else { return }
+            selectorOpenedURL = nil
+            DispatchQueue.main.async { selectorOpenedURL = urlIdent }
+        }
+    }
+
+    /// Polls every 50 ms (up to 1 s) until the scene is active with a key window.
+    private func waitForPresentableWindow(attempt: Int) {
+        let isReady = UIApplication.shared.connectedScenes.contains { scene in
+            guard let windowScene = scene as? UIWindowScene,
+                  windowScene.activationState == .foregroundActive else { return false }
+            return windowScene.windows.contains { $0.isKeyWindow }
+        }
+        if isReady || attempt >= 20 {
+            DispatchQueue.main.async {
+                isReadyToPresent = true
+                deliverPendingURL()
+            }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                waitForPresentableWindow(attempt: attempt + 1)
+            }
+        }
     }
 
     private func preprocessURL(_ url: URL) -> URL {

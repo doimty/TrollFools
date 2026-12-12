@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 269 (2026-12-12)
+
+冷启动拷贝插件后弹出选择页更快：不再固定等 0.6 秒，改为界面一就绪立即弹出（通常 0.1 秒内）；万一被系统吞掉会自动再弹一次。
+
+------
+
+## 4.4.3 Build 269 (2026-12-12) [EN]
+
+The selector sheet now appears faster after a cold-launch "Copy to / Open in": instead of a fixed 0.6s wait it opens as soon as the window is active (usually within 0.1s), and re-presents once if the system drops it.
+
+------
+
 ## 4.4.3 Build 268 (2026-12-12)
 
 修复冷启动时“拷贝到 / 用 TrollFools 打开”插件会停在主页、要再拷贝一次才进入注入：启动瞬间弹出的选择页会被系统丢掉。现在先暂存收到的文件，等界面就绪后再弹出（显示免责声明时收到的文件也不会丢）。
