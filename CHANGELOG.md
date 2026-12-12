@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 263 (2026-12-12)
+
+分段切换改回 0.2 秒整体淡入淡出，卡片不再飞来飞去；版本号升到 4.4.3。
+
+------
+
+## 4.4.3 Build 263 (2026-12-12) [EN]
+
+Scope switching is back to a 0.2s cross-dissolve, so cards no longer fly around; version bumped to 4.4.3.
+
+------
+
 ## 4.4.2 Build 262 (2026-12-12)
 
 分段栏、提示文案和第一个分组标题合成一个整体，去掉中间的大段空白；切换分段时提示文案不再闪。

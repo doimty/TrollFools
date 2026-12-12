@@ -13,6 +13,7 @@ import SwiftUIIntrospect
 typealias Scope = AppListModel.Scope
 
 struct AppListView: View {
+    @State private var scopeCrossfade = ScopeCrossfade()
     let isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad
 
     @StateObject var searchViewModel = AppListSearchModel()
@@ -92,7 +93,6 @@ struct AppListView: View {
 
     var content: some View {
         styledNavigationView
-            .animation(.easeOut, value: appList.activeScopeApps.keys)
             .sheet(item: $selectorOpenedURL) { urlWrapper in
                 AppListView()
                     .environmentObject(AppListModel(selectorURL: urlWrapper.url))
@@ -155,7 +155,7 @@ struct AppListView: View {
                     }
                 }
                 .overlay(
-                    ScopeSwipeAnchor { delta in
+                    ScopeSwipeAnchor(crossfade: scopeCrossfade) { delta in
                         shiftScope(by: delta)
                     }
                     .allowsHitTesting(false)
@@ -207,6 +207,10 @@ struct AppListView: View {
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
+            .onReceive(appList.$activeScopeApps) { _ in
+                // Fires just before SwiftUI applies the new scope's rows, in the same commit.
+                scopeCrossfade.fireIfArmed()
+            }
             .onReceive(searchViewModel.$searchScopeIndex) {
                 appList.activeScope = Scope(rawValue: $0) ?? .all
             }
@@ -228,7 +232,8 @@ struct AppListView: View {
                         searchViewModel.searchScopeIndex = index
                     }
                     if let scope = Scope(rawValue: index), appList.activeScope != scope {
-                        appList.activeScope = scope
+                        scopeCrossfade.arm()
+                        Self.withoutAnimation { appList.activeScope = scope }
                     }
                 }
             ),
@@ -249,7 +254,6 @@ struct AppListView: View {
         .environment(\.defaultMinListRowHeight, 1)
         .animation(.easeOut, value: combines(
             appList.isRebuildNeeded,
-            appList.activeScope,
             appList.filter,
             appList.unsupportedCount,
             appList.favoriteBids
@@ -607,8 +611,16 @@ struct AppListView: View {
             searchViewModel.searchScopeIndex = next.index
         }
         if appList.activeScope != next.scope {
-            appList.activeScope = next.scope
+            scopeCrossfade.arm()
+            Self.withoutAnimation { appList.activeScope = next.scope }
         }
+    }
+
+    /// Scope switches swap the whole list; animating that makes the pinned card fly around.
+    private static func withoutAnimation(_ body: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, body)
     }
 
     @ViewBuilder
@@ -636,6 +648,28 @@ private extension View {
         } else {
             row
         }
+    }
+}
+
+/// Native-style scope switch: the whole list cross-dissolves (~0.2s) like a system
+/// segmented switch. Rows never move, so nothing flies between sections.
+private final class ScopeCrossfade {
+    weak var coordinator: ScopeSwipeAnchor.Coordinator?
+    private var isArmed = false
+
+    func arm() {
+        isArmed = true
+    }
+
+    func fireIfArmed() {
+        guard isArmed else { return }
+        isArmed = false
+        guard let layer = coordinator?.scrollView?.layer else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(fade, forKey: "scopeCrossfade")
     }
 }
 
@@ -796,6 +830,7 @@ private final class ScopeSwipeGestureRecognizer: UIGestureRecognizer {
 /// Attaches a horizontal pan to the app list so a swipe anywhere on the list
 /// changes the scope bar. Vertical scrolling and row swipe actions stay intact.
 private struct ScopeSwipeAnchor: UIViewRepresentable {
+    var crossfade: ScopeCrossfade
     var onShift: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -810,6 +845,7 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: AnchorView, context: Context) {
         context.coordinator.onShift = onShift
+        crossfade.coordinator = context.coordinator
         uiView.coordinator = context.coordinator
         uiView.attachIfPossible()
     }
