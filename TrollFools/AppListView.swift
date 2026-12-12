@@ -94,8 +94,7 @@ struct AppListView: View {
     var content: some View {
         styledNavigationView
             .sheet(item: $selectorOpenedURL) { urlWrapper in
-                AppListView()
-                    .environmentObject(AppListModel(selectorURL: urlWrapper.url))
+                SelectorAppListView(selectorURL: urlWrapper.url)
             }
             .onOpenURL { url in
                 let ext = url.pathExtension.lowercased()
@@ -684,6 +683,23 @@ private final class ScopeCrossfade {
         fade.duration = 0.2
         fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer.add(fade, forKey: "scopeCrossfade")
+    }
+}
+
+/// The "Open in TrollFools" sheet. Its model lives in a @StateObject: built
+/// inline in the sheet closure, every refresh of the main list (injection
+/// changes an app bundle, so LaunchServices posts ApplicationsChanged) created
+/// a fresh model and threw the sheet back to its app list mid-injection.
+private struct SelectorAppListView: View {
+    @StateObject private var appList: AppListModel
+
+    init(selectorURL: URL) {
+        _appList = StateObject(wrappedValue: AppListModel(selectorURL: selectorURL))
+    }
+
+    var body: some View {
+        AppListView()
+            .environmentObject(appList)
     }
 }
 

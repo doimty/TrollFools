@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 266 (2026-12-12)
+
+修复从其他应用“用 TrollFools 打开”插件后，注入中途弹回应用列表：弹出的选择页每次主列表刷新都会被重建，注入一改应用包就触发刷新。现在选择页的数据只建一次。
+
+------
+
+## 4.4.3 Build 266 (2026-12-12) [EN]
+
+Fixed "Open in TrollFools" injections bouncing back to the app list mid-way: the selector sheet rebuilt its model on every main-list refresh, which injection itself triggers. The sheet now keeps one model.
+
+------
+
 ## 4.4.3 Build 265 (2026-12-12)
 
 修复目标应用正在运行时注入会弹回列表：注入会结束该应用，系统随之通知应用列表变化，列表整体刷新把页面顶回去了。现在进入应用页面期间推迟刷新，回到列表再更新。
