@@ -44,11 +44,13 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker(NSLocalizedString("Injection Strategy", comment: ""), selection: $injectStrategy) {
-                        ForEach(InjectorV3.Strategy.allCases, id: \.self) { strategy in
-                            Text(strategy.localizedDescription).tag(strategy)
+                    CardPicker(
+                        NSLocalizedString("Injection Strategy", comment: ""),
+                        selection: $injectStrategy,
+                        options: InjectorV3.Strategy.allCases.map {
+                            CardPickerOption(value: $0, title: $0.localizedDescription)
                         }
-                    }
+                    )
                     .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("Choose how TrollFools tries possible targets. If the plug-in does not work as expected, try another option.", comment: ""))

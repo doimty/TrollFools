@@ -312,6 +312,80 @@ extension View {
     }
 }
 
+// MARK: - Card picker (replaces Picker's default push page)
+
+struct CardPickerOption<Value: Hashable>: Identifiable {
+    let value: Value
+    let title: String
+    var id: Value { value }
+}
+
+/// A Form row that pushes a selection list drawn with the same One UI cards as the
+/// rest of the app. SwiftUI's own Picker pushes a plain system list with square edges.
+struct CardPicker<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [CardPickerOption<Value>]
+
+    init(_ title: String, selection: Binding<Value>, options: [CardPickerOption<Value>]) {
+        self.title = title
+        _selection = selection
+        self.options = options
+    }
+
+    var body: some View {
+        NavigationLink {
+            CardPickerPage(title: title, selection: $selection, options: options)
+        } label: {
+            HStack {
+                Text(title)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                Text(options.first { $0.value == selection }?.title ?? "")
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+private struct CardPickerPage<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [CardPickerOption<Value>]
+
+    @Environment(\.presentationMode) private var presentationMode
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                    Button {
+                        selection = option.value
+                        presentationMode.wrappedValue.dismiss()
+                    } label: {
+                        HStack {
+                            Text(option.title)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            if option.value == selection {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundColor(.accentColor)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .cardRow(index: index, count: options.count)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 // MARK: - Floating capsule search bar (same look as CocoaTop)
 
 private struct ThickMaterialBlur: UIViewRepresentable {

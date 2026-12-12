@@ -21,7 +21,6 @@ struct AppListView: View {
 
     @State var selectorOpenedURL: URLIdentifiable? = nil
     @State var selectedIndex: String? = nil
-    @State private var scopeCrossfade = ScopeCrossfade()
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -93,6 +92,7 @@ struct AppListView: View {
 
     var content: some View {
         styledNavigationView
+            .animation(.easeOut, value: appList.activeScopeApps.keys)
             .sheet(item: $selectorOpenedURL) { urlWrapper in
                 AppListView()
                     .environmentObject(AppListModel(selectorURL: urlWrapper.url))
@@ -155,7 +155,7 @@ struct AppListView: View {
                     }
                 }
                 .overlay(
-                    ScopeSwipeAnchor(crossfade: scopeCrossfade) { delta in
+                    ScopeSwipeAnchor { delta in
                         shiftScope(by: delta)
                     }
                     .allowsHitTesting(false)
@@ -206,10 +206,6 @@ struct AppListView: View {
             .onReceive(searchViewModel.$searchKeyword) {
                 appList.filter.searchKeyword = $0
             }
-            .onReceive(appList.$activeScopeApps) { _ in
-                // Fires just before SwiftUI applies the new scope's rows, in the same commit.
-                scopeCrossfade.fireIfArmed()
-            }
             .onReceive(searchViewModel.$searchScopeIndex) {
                 appList.activeScope = Scope(rawValue: $0) ?? .all
             }
@@ -231,8 +227,7 @@ struct AppListView: View {
                         searchViewModel.searchScopeIndex = index
                     }
                     if let scope = Scope(rawValue: index), appList.activeScope != scope {
-                        scopeCrossfade.arm()
-                        Self.withoutAnimation { appList.activeScope = scope }
+                        appList.activeScope = scope
                     }
                 }
             ),
@@ -250,8 +245,10 @@ struct AppListView: View {
 
             appSections
         }
+        .environment(\.defaultMinListRowHeight, 1)
         .animation(.easeOut, value: combines(
             appList.isRebuildNeeded,
+            appList.activeScope,
             appList.filter,
             appList.unsupportedCount,
             appList.favoriteBids
@@ -359,26 +356,42 @@ struct AppListView: View {
                     .cardRow(.single)
                     .transition(.opacity)
             }
-        } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if appList.activeScope == .all && latestVersionString != nil {
-                    upgradeButton
-                        .transition(.opacity)
-                }
 
-                if !appList.filter.isSearching && !appList.filter.showPatchedOnly && !appList.isRebuildNeeded {
-                    paddedHeaderFooterText(
-                        appList.activeScope == .system
-                            ? NSLocalizedString("Only removable system applications are eligible and listed.", comment: "")
-                            : (appList.activeScope != .troll && appList.unsupportedCount > 0
-                                ? String(format: NSLocalizedString("And %d more unsupported user applications.", comment: ""), appList.unsupportedCount)
-                                : "")
-                    )
+            // Notes sit in a plain row right under the scope bar instead of the section
+            // footer: a footer adds its own padding on top of the gap before the first
+            // letter header, which left a large blank band.
+            if showsUpgradeNote {
+                upgradeButton
+                    .topNoteRow()
                     .transition(.opacity)
-                }
+            }
+
+            if !scopeNote.isEmpty {
+                Text(scopeNote)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .topNoteRow()
+                    .transition(.opacity)
             }
         }
         .id("TopSection")
+    }
+
+    private var showsUpgradeNote: Bool {
+        appList.activeScope == .all && latestVersionString != nil
+    }
+
+    private var scopeNote: String {
+        guard !appList.filter.isSearching, !appList.filter.showPatchedOnly, !appList.isRebuildNeeded else {
+            return ""
+        }
+        if appList.activeScope == .system {
+            return NSLocalizedString("Only removable system applications are eligible and listed.", comment: "")
+        }
+        if appList.activeScope != .troll && appList.unsupportedCount > 0 {
+            return String(format: NSLocalizedString("And %d more unsupported user applications.", comment: ""), appList.unsupportedCount)
+        }
+        return ""
     }
 
     private var showsRebuildButton: Bool {
@@ -562,16 +575,8 @@ struct AppListView: View {
             searchViewModel.searchScopeIndex = next.index
         }
         if appList.activeScope != next.scope {
-            scopeCrossfade.arm()
-            Self.withoutAnimation { appList.activeScope = next.scope }
+            appList.activeScope = next.scope
         }
-    }
-
-    /// Scope switches swap the whole list; animating that makes the pinned card fly around.
-    private static func withoutAnimation(_ body: () -> Void) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction, body)
     }
 
     @ViewBuilder
@@ -587,25 +592,18 @@ struct AppListView: View {
     }
 }
 
-/// Native-style scope switch: the whole list cross-dissolves (~0.2s) like a system
-/// segmented switch. Rows never move, so nothing flies between sections.
-private final class ScopeCrossfade {
-    weak var coordinator: ScopeSwipeAnchor.Coordinator?
-    private var isArmed = false
-
-    func arm() {
-        isArmed = true
-    }
-
-    func fireIfArmed() {
-        guard isArmed else { return }
-        isArmed = false
-        guard let layer = coordinator?.scrollView?.layer else { return }
-        let fade = CATransition()
-        fade.type = .fade
-        fade.duration = 0.2
-        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(fade, forKey: "scopeCrossfade")
+private extension View {
+    /// A footnote line inside the top section: no card, no separator, tight insets.
+    @ViewBuilder
+    func topNoteRow() -> some View {
+        let row = self
+            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
+            .listRowBackground(Color.clear)
+        if #available(iOS 15, *) {
+            row.listRowSeparator(.hidden)
+        } else {
+            row
+        }
     }
 }
 
@@ -759,7 +757,6 @@ private final class ScopeSwipeGestureRecognizer: UIGestureRecognizer {
 /// Attaches a horizontal pan to the app list so a swipe anywhere on the list
 /// changes the scope bar. Vertical scrolling and row swipe actions stay intact.
 private struct ScopeSwipeAnchor: UIViewRepresentable {
-    var crossfade: ScopeCrossfade
     var onShift: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -774,7 +771,6 @@ private struct ScopeSwipeAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: AnchorView, context: Context) {
         context.coordinator.onShift = onShift
-        crossfade.coordinator = context.coordinator
         uiView.coordinator = context.coordinator
         uiView.attachIfPossible()
     }

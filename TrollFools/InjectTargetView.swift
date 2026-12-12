@@ -135,17 +135,7 @@ struct InjectTargetView: View {
     private func pluginRow(_ url: URL) -> some View {
         let name = url.lastPathComponent
         if Self.allowsHostSelection(url) {
-            Picker(name, selection: preferenceBinding(for: name)) {
-                Text(InjectorV3.HostPreference.standard.localizedDescription)
-                    .tag(InjectorV3.HostPreference.standard.storageValue)
-                if showsProHost {
-                    Text(proOptionTitle)
-                        .tag(InjectorV3.HostPreference.liteFamily.storageValue)
-                }
-                ForEach(namedHosts, id: \.self) { host in
-                    Text(host).tag(InjectorV3.HostPreference.named(host).storageValue)
-                }
-            }
+            CardPicker(name, selection: preferenceBinding(for: name), options: hostOptions)
         } else {
             HStack {
                 Text(name)
@@ -154,6 +144,26 @@ struct InjectTargetView: View {
                     .foregroundColor(.secondary)
             }
         }
+    }
+
+    private var hostOptions: [CardPickerOption<String>] {
+        var options = [CardPickerOption(
+            value: InjectorV3.HostPreference.standard.storageValue,
+            title: InjectorV3.HostPreference.standard.localizedDescription
+        )]
+        if showsProHost {
+            options.append(CardPickerOption(
+                value: InjectorV3.HostPreference.liteFamily.storageValue,
+                title: proOptionTitle
+            ))
+        }
+        for host in namedHosts {
+            options.append(CardPickerOption(
+                value: InjectorV3.HostPreference.named(host).storageValue,
+                title: host
+            ))
+        }
+        return options
     }
 
     private var proOptionTitle: String {

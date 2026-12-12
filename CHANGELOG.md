@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.2 Build 261 (2026-12-12)
+
+去掉应用列表顶部“另有 N 个不支持的应用”下方的大块留白；注入目标和注入策略的选择页改成圆角卡片；分段切换恢复原版动画。
+
+------
+
+## 4.4.2 Build 261 (2026-12-12) [EN]
+
+Removed the large blank band under the unsupported-apps note; the inject target and strategy pickers now open card-style pages with rounded corners; scope switching uses the original animation again.
+
+------
+
 ## 4.4.2 Build 260 (2026-11-29)
 
 左右滑动切换顶部分段时，高亮和列表会更快跟上。
