@@ -22,6 +22,7 @@ struct InjectView: View {
     let replacing: InjectedPlugIn?
 
     @State var injectResult: Result<SuccessPayload, Error>?
+    @State private var hasStartedInjection = false
     @StateObject fileprivate var viewControllerHost = ViewControllerHost()
 
     @AppStorage var useWeakReference: Bool
@@ -115,6 +116,9 @@ struct InjectView: View {
             viewControllerHost.viewController = viewController
         }
         .onAppear {
+            // onAppear can fire again (sheet re-presented, view re-shown); inject only once.
+            guard !hasStartedInjection else { return }
+            hasStartedInjection = true
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = inject()
 

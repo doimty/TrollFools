@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 270 (2026-12-12)
+
+修复停在注入完成页时再拷贝一个插件进来，会不停重复注入：现在先关掉当前选择页，再为新文件打开一个新的；同一个注入页无论出现几次只注入一次。
+
+------
+
+## 4.4.3 Build 270 (2026-12-12) [EN]
+
+Fixed endless re-injection when another plug-in was sent in while the "Completed" page was showing: the current selector sheet now closes before the new file opens a fresh one, and an inject page injects only once however often it reappears.
+
+------
+
 ## 4.4.3 Build 269 (2026-12-12)
 
 冷启动拷贝插件后弹出选择页更快：不再固定等 0.6 秒，改为界面一就绪立即弹出（通常 0.1 秒内）；万一被系统吞掉会自动再弹一次。

@@ -28,6 +28,7 @@ struct AppListView: View {
     @EnvironmentObject var openedURLInbox: OpenedURLInbox
     @State private var isReadyToPresent = false
     @State private var isSelectorSheetShown = false
+    @State private var queuedOpenedURL: URLIdentifiable?
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -102,7 +103,7 @@ struct AppListView: View {
 
     var content: some View {
         styledNavigationView
-            .sheet(item: $selectorOpenedURL) { urlWrapper in
+            .sheet(item: $selectorOpenedURL, onDismiss: presentQueuedURL) { urlWrapper in
                 SelectorAppListView(selectorURL: urlWrapper.url)
                     .onAppear { isSelectorSheetShown = true }
                     .onDisappear { isSelectorSheetShown = false }
@@ -671,13 +672,30 @@ struct AppListView: View {
             }
         }
 
+        // A file arriving while a selector sheet is up: close that sheet first and open
+        // the new one after it is gone, instead of swapping the sheet's content in place.
+        if selectorOpenedURL != nil {
+            queuedOpenedURL = urlIdent
+            selectorOpenedURL = nil
+            return
+        }
+
         selectorOpenedURL = urlIdent
 
         // Safety net: if the system still dropped the sheet, present it once more.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            guard !isSelectorSheetShown, selectorOpenedURL?.id == urlIdent.id else { return }
+            guard !isSelectorSheetShown, queuedOpenedURL == nil,
+                  selectorOpenedURL?.id == urlIdent.id else { return }
             selectorOpenedURL = nil
             DispatchQueue.main.async { selectorOpenedURL = urlIdent }
+        }
+    }
+
+    private func presentQueuedURL() {
+        guard let next = queuedOpenedURL else { return }
+        queuedOpenedURL = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            selectorOpenedURL = next
         }
     }
 
