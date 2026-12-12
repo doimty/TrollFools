@@ -26,6 +26,7 @@ struct SettingsView: View {
     @AppStorage var injectStrategy: InjectorV3.Strategy
     @AppStorage var useAdvancedInjection: Bool
     @AppStorage var useSmartInjection: Bool
+    @AppStorage("isAutoTargetEnabled") private var isAutoTargetEnabled = true
 
     @StateObject var viewControllerHost = ViewControllerHost()
 
@@ -75,6 +76,13 @@ struct SettingsView: View {
                         .cardRow(.single)
                 } footer: {
                     paddedHeaderFooterText(NSLocalizedString("Controls whether the app crashes when the plug-in cannot be found. Keeping this on can reduce unexpected crashes in some scenarios, but the plug-in will not work in those cases.", comment: ""))
+                }
+
+                Section {
+                    Toggle(NSLocalizedString("Auto open plug-in target", comment: ""), isOn: $isAutoTargetEnabled)
+                        .cardRow(.single)
+                } footer: {
+                    paddedHeaderFooterText(NSLocalizedString("Opening a package that targets one app goes straight to its inject page.", comment: ""))
                 }
             }
             .navigationTitle(NSLocalizedString("Advanced Settings", comment: ""))

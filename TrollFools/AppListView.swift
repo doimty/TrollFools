@@ -22,6 +22,8 @@ struct AppListView: View {
 
     @State var selectorOpenedURL: URLIdentifiable? = nil
     @State var selectedIndex: String? = nil
+    @State private var isAutoOpenReady = false
+    @State private var autoOpenedApp: App?
 
     @State var isWarningPresented = false
     @State var temporaryOpenedURL: URLIdentifiable? = nil
@@ -35,6 +37,9 @@ struct AppListView: View {
 
     @AppStorage("isWarningHidden")
     var isWarningHidden: Bool = false
+
+    @AppStorage("isAutoTargetEnabled")
+    private var isAutoTargetEnabled = true
 
     var appString: String {
         let appNameString = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "TrollFools"
@@ -162,7 +167,7 @@ struct AppListView: View {
                 )
                 .onChange(of: selectedIndex) { index in
                     if let index {
-                        let isFirst = appList.favoriteApps.isEmpty && appList.activeScopeApps.keys.first == index
+                        let isFirst = appSectionsLeadList && appList.activeScopeApps.keys.first == index
                         reader.scrollTo(isFirst ? Self.leadingSectionID : "AppSection-\(index)", anchor: .center)
                     }
                 }
@@ -244,14 +249,45 @@ struct AppListView: View {
 
     var listView: some View {
         listContent
+            .background(autoTargetLink)
             .onAppear {
                 // Back on the list: apply the filters held while an app page was open.
                 appList.releaseFilter()
+                guard appList.isSelectorMode, !isAutoOpenReady else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    isAutoOpenReady = true
+                }
             }
+            .onChange(of: isAutoOpenReady ? appList.autoOpenTarget?.bid : nil) { _ in
+                guard let app = appList.autoOpenTarget else { return }
+                if isAutoTargetEnabled {
+                    autoOpenedApp = app
+                }
+                appList.consumeAutoTarget()
+            }
+    }
+
+    @ViewBuilder
+    private var autoTargetLink: some View {
+        if appList.isSelectorMode {
+            NavigationLink(isActive: Binding(
+                get: { autoOpenedApp != nil },
+                set: { if !$0 { autoOpenedApp = nil } }
+            )) {
+                if let app = autoOpenedApp {
+                    appDestination(app)
+                }
+            } label: {
+                EmptyView()
+            }
+            .hidden()
+        }
     }
 
     var listContent: some View {
         List {
+            plugInTargetsSection
+
             topSection
 
             favoritesSection
@@ -466,6 +502,30 @@ struct AppListView: View {
         }
     }
 
+    private var showsPlugInTargets: Bool {
+        appList.isSelectorMode && !appList.filter.isSearching && !appList.plugInTargetApps.isEmpty
+    }
+
+    private var appSectionsLeadList: Bool {
+        !showsPlugInTargets && appList.favoriteApps.isEmpty
+    }
+
+    @ViewBuilder
+    private var plugInTargetsSection: some View {
+        if showsPlugInTargets {
+            Section {
+                ForEach(Array(appList.plugInTargetApps.enumerated()), id: \.element.targetRowID) { index, app in
+                    appNavigationLink(app)
+                        .id("TargetApp-\(app.bid)")
+                        .cardRow(index: index, count: appList.plugInTargetApps.count)
+                }
+            } header: {
+                leadingHeader(NSLocalizedString("Plug-in Target Apps", comment: ""))
+            }
+            .id("AppSection-Targets")
+        }
+    }
+
     @ViewBuilder
     var favoritesSection: some View {
         if !appList.favoriteApps.isEmpty {
@@ -477,7 +537,13 @@ struct AppListView: View {
                         .cardRow(index: index, count: appList.favoriteApps.count)
                 }
             } header: {
-                leadingHeader(NSLocalizedString("Favorites", comment: ""))
+                let title = NSLocalizedString("Favorites", comment: "")
+                if showsPlugInTargets {
+                    paddedHeaderFooterText(title)
+                        .textCase(nil)
+                } else {
+                    leadingHeader(title)
+                }
             }
             .id("AppSection-Favorites")
         }
@@ -485,7 +551,7 @@ struct AppListView: View {
 
     var appSections: some View {
         let keys = appList.activeScopeApps.isEmpty ? ["_"] : Array(appList.activeScopeApps.keys)
-        let leadsList = appList.favoriteApps.isEmpty
+        let leadsList = appSectionsLeadList
         // The first section keeps one identity across scopes, so the scope bar in its
         // header stays the same view while its rows animate.
         let rows = keys.enumerated().map { index, key in
@@ -496,19 +562,24 @@ struct AppListView: View {
         }
     }
 
+    private func appDestination(_ app: App) -> some View {
+        Group {
+            if appList.isSelectorMode, let selectorURL = appList.selectorURL {
+                InjectEntryView(app, urlList: [selectorURL])
+            } else {
+                OptionView(app)
+            }
+        }
+        .onAppear {
+            if appList.isSelectorMode { appList.consumeAutoTarget() }
+            // iPad shows the page in a split column, so the row is never popped there.
+            if !isPad { appList.holdFilter() }
+        }
+    }
+
     func appNavigationLink(_ app: App) -> some View {
         NavigationLink {
-            Group {
-                if appList.isSelectorMode, let selectorURL = appList.selectorURL {
-                    InjectEntryView(app, urlList: [selectorURL])
-                } else {
-                    OptionView(app)
-                }
-            }
-            .onAppear {
-                // iPad shows the page in a split column, so the row is never popped there.
-                if !isPad { appList.holdFilter() }
-            }
+            appDestination(app)
         } label: {
             if #available(iOS 16, *) {
                 AppListCell(app: app)
@@ -712,6 +783,7 @@ private struct LeadableSectionKey {
 
 private extension App {
     var favoriteRowID: String { "favorite-" + bid }
+    var targetRowID: String { "target-" + bid }
 }
 
 struct URLIdentifiable: Identifiable {

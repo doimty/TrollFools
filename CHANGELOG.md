@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.4.3 Build 267 (2026-12-12)
+
+- 新增插件目标解析：用 TrollFools 打开 deb / zip / dylib 时，后台读取其中的过滤 plist（Filter.Bundles / Executables），列表顶部显示“插件目标应用”；只有一个目标时自动进入它的注入页（高级选项里可关闭）。
+- 长按应用卡片的预览不再带出整行底色和直角（iOS 15 / 16+）。
+
+------
+
+## 4.4.3 Build 267 (2026-12-12) [EN]
+
+- Plug-in target engine: opening a deb / zip / dylib reads its filter plist (Filter.Bundles / Executables) in the background and pins "Plug-in Target Apps" at the top; a single target opens its inject page automatically (toggle in Advanced Settings).
+- The long-press preview of an app card no longer shows the row background or square corners (iOS 15 / 16+).
+
+------
+
 ## 4.4.3 Build 266 (2026-12-12)
 
 修复从其他应用“用 TrollFools 打开”插件后，注入中途弹回应用列表：弹出的选择页每次主列表刷新都会被重建，注入一改应用包就触发刷新。现在选择页的数据只建一次。

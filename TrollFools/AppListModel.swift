@@ -57,6 +57,12 @@ final class AppListModel: ObservableObject {
     @Published var activeScopeApps: OrderedDictionary<String, [App]> = [:]
     @Published private(set) var favoriteBids: [String] = []
     @Published private(set) var favoriteApps: [App] = []
+    @Published private(set) var plugInTargetApps: [App] = []
+    @Published private(set) var autoOpenTarget: App?
+
+    private var plugInTargets: PlugInTargets?
+    private var targetLookup: AnyCancellable?
+    private var hasConsumedAutoTarget = false
 
     @Published var unsupportedCount: Int = 0
 
@@ -87,6 +93,7 @@ final class AppListModel: ObservableObject {
     private var isFilterHeld = false
     private var hasHeldFilter = false
     private var hasHeldReload = false
+    private var heldTargetApps: [App]?
 
     func holdFilter() {
         isFilterHeld = true
@@ -94,6 +101,10 @@ final class AppListModel: ObservableObject {
 
     func releaseFilter() {
         isFilterHeld = false
+        if let heldTargetApps, !hasHeldReload {
+            plugInTargetApps = heldTargetApps
+        }
+        heldTargetApps = nil
         if hasHeldReload {
             hasHeldReload = false
             hasHeldFilter = false
@@ -108,6 +119,14 @@ final class AppListModel: ObservableObject {
         self.selectorURL = selectorURL
         favoriteBids = UserDefaults.standard.stringArray(forKey: Self.favoriteBidsStorageKey) ?? []
         reload()
+
+        if let selectorURL {
+            PlugInTargetResolver.resolve(selectorURL) { [weak self] targets in
+                guard let self, !targets.bundleIDs.isEmpty || !targets.executables.isEmpty else { return }
+                self.plugInTargets = targets
+                self.updatePlugInTargetApps()
+            }
+        }
 
         // Scope changes used to share the search-field throttle, so the scope bar
         // waited half a second. Refresh on the next common-mode turn instead:
@@ -133,12 +152,7 @@ final class AppListModel: ObservableObject {
         applicationChanged
             .throttle(for: 0.5, scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in
-                guard let self else { return }
-                if self.isFilterHeld {
-                    self.hasHeldReload = true
-                } else {
-                    self.reload()
-                }
+                self?.reload()
             }
             .store(in: &cancellables)
 
@@ -158,10 +172,62 @@ final class AppListModel: ObservableObject {
     }
 
     func reload() {
+        if isFilterHeld {
+            hasHeldReload = true
+            return
+        }
         let allApplications = Self.fetchApplications(&unsupportedCount)
         allApplications.forEach { $0.appList = self }
         _allApplications = allApplications
+        updatePlugInTargetApps()
         performFilter()
+    }
+
+    func consumeAutoTarget() {
+        hasConsumedAutoTarget = true
+        if autoOpenTarget != nil {
+            autoOpenTarget = nil
+        }
+    }
+
+    private func updatePlugInTargetApps() {
+        guard let plugInTargets else { return }
+        if autoOpenTarget != nil {
+            autoOpenTarget = nil
+        }
+        targetLookup = Just(_allApplications)
+            .receive(on: DispatchQueue.global(qos: .userInitiated))
+            .map { Self.matchingApps(in: $0, targets: plugInTargets) }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] apps in
+                guard let self else { return }
+                if self.isFilterHeld {
+                    self.heldTargetApps = apps
+                    return
+                }
+                self.plugInTargetApps = apps
+                guard !self.hasConsumedAutoTarget else { return }
+                if apps.count == 1 {
+                    self.autoOpenTarget = apps.first
+                } else {
+                    self.consumeAutoTarget()
+                }
+            }
+    }
+
+    private static func matchingApps(in applications: [App], targets: PlugInTargets) -> [App] {
+        var orderedIDs = OrderedSet(targets.bundleIDs)
+        let executables = Set(targets.executables)
+        var appsByID = [String: App]()
+        for app in applications {
+            appsByID[app.bid] = app
+            if !executables.isEmpty, !orderedIDs.contains(app.bid),
+               let name = Bundle(url: app.url)?.executableURL?.lastPathComponent,
+               executables.contains(name) {
+                orderedIDs.append(app.bid)
+            }
+        }
+        return orderedIDs.compactMap { appsByID[$0] }
     }
 
     /// Coalesces scope-driven rebuilds onto the common run-loop modes.

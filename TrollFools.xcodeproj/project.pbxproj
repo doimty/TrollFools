@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		6124A06D2CD2322400C52253 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6124A06C2CD2322400C52253 /* App.swift */; };
 		6124A06F2CD2324200C52253 /* AppListModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6124A06E2CD2324200C52253 /* AppListModel.swift */; };
+		A60E03EC08E864B6D23DFAD9 /* PlugInTargetResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CA0C3384EBAC74677081B0 /* PlugInTargetResolver.swift */; };
 		6124A0712CD2326500C52253 /* FilterOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6124A0702CD2326500C52253 /* FilterOptions.swift */; };
 		6124A0742CD2328600C52253 /* AppListCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6124A0732CD2328600C52253 /* AppListCell.swift */; };
 		6124A0762CD232C600C52253 /* Option.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6124A0752CD232C600C52253 /* Option.swift */; };
@@ -148,6 +149,7 @@
 /* Begin PBXFileReference section */
 		6124A06C2CD2322400C52253 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		6124A06E2CD2324200C52253 /* AppListModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppListModel.swift; sourceTree = "<group>"; };
+		03CA0C3384EBAC74677081B0 /* PlugInTargetResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlugInTargetResolver.swift; sourceTree = "<group>"; };
 		6124A0702CD2326500C52253 /* FilterOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterOptions.swift; sourceTree = "<group>"; };
 		6124A0732CD2328600C52253 /* AppListCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppListCell.swift; sourceTree = "<group>"; };
 		6124A0752CD232C600C52253 /* Option.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Option.swift; sourceTree = "<group>"; };
@@ -292,6 +294,7 @@
 				6124A0702CD2326500C52253 /* FilterOptions.swift */,
 				6124A07C2CD233A700C52253 /* InjectedPlugIn.swift */,
 				6124A0752CD232C600C52253 /* Option.swift */,
+				03CA0C3384EBAC74677081B0 /* PlugInTargetResolver.swift */,
 			);
 			name = ViewModel;
 			sourceTree = "<group>";
@@ -700,6 +703,7 @@
 				61EFA37B2D31165700159442 /* InjectorV3+Backup.swift in Sources */,
 				61EFA3712D3033BB00159442 /* InjectorV3+Error.swift in Sources */,
 				6124A06F2CD2324200C52253 /* AppListModel.swift in Sources */,
+				A60E03EC08E864B6D23DFAD9 /* PlugInTargetResolver.swift in Sources */,
 				CCB6A1192C4A58C7000D75B0 /* OptionView.swift in Sources */,
 				CCF4706E2C4A4BAB008D8197 /* AppListView.swift in Sources */,
 				614C0C6C2D7D72D4007E9184 /* IndexableScroller.swift in Sources */,

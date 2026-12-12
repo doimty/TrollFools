@@ -16,6 +16,10 @@
 /* No comment provided by engineer. */
 "Smart Mode" = "Smart Mode";
 
+"Auto open plug-in target" = "Auto open plug-in target";
+
+"Opening a package that targets one app goes straight to its inject page." = "Opening a package that targets one app goes straight to its inject page.";
+
 /* No comment provided by engineer. */
 "Advanced Settings" = "Advanced Settings";
 
@@ -324,6 +328,8 @@
 
 /* No comment provided by engineer. */
 "Favorites" = "Favorites";
+
+"Plug-in Target Apps" = "Plug-in Target Apps";
 
 /* No comment provided by engineer. */
 "Remove from Favorites" = "Remove from Favorites";

@@ -34,6 +34,23 @@ struct AppListCell: View {
     }
 
     var body: some View {
+        cellContent
+            .modifier(CellContextMenuModifier(menu: cellContextMenuWrapper, preview: contextPreview))
+            .background(cellBackground)
+    }
+
+    /// Long-press preview drawn on its own, so it no longer snapshots the list row's
+    /// card background (square top corners, a second tint around the row).
+    var contextPreview: some View {
+        cellContent
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(width: max(UIScreen.main.bounds.width - 32, 0), alignment: .leading)
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .environmentObject(appList)
+    }
+
+    var cellContent: some View {
         HStack(spacing: 12) {
             if #available(iOS 15, *) {
                 Image(uiImage: app.alternateIcon ?? app.icon ?? UIImage())
@@ -115,11 +132,6 @@ struct AppListCell: View {
                 }
             }
         }
-        .oneUIContextPreview()
-        .contextMenu {
-            cellContextMenuWrapper
-        }
-        .background(cellBackground)
     }
 
     @ViewBuilder
@@ -210,7 +222,13 @@ struct AppListCell: View {
             if #available(iOS 16, *) { }
             else {
                 // iOS 15
+                // Covers the whole card and rounds the preview like the card, so the
+                // long-press preview no longer shows the row background's square top
+                // or an extra tint around it.
                 Color.clear
+                    .padding(.horizontal, -16)
+                    .padding(.vertical, -6)
+                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: OneUICorner.card, style: .continuous))
                     .contextMenu {
                         cellContextMenu
                     }
@@ -231,6 +249,30 @@ struct AppListCell: View {
 }
 
 // MARK: - One UI style corners (Samsung-like: large continuous card corners, capsule controls)
+
+/// iOS 16+: menu with a custom preview. iOS 14/15 keep the old behaviour
+/// (the wrapper is empty on iOS 15, where cellBackground carries the menu).
+private struct CellContextMenuModifier<Menu: View, Preview: View>: ViewModifier {
+    let menu: Menu
+    let preview: Preview
+
+    func body(content: Content) -> some View {
+        if #available(iOS 16, *) {
+            content
+                .contextMenu {
+                    menu
+                } preview: {
+                    preview
+                }
+        } else {
+            content
+                .oneUIContextPreview()
+                .contextMenu {
+                    menu
+                }
+        }
+    }
+}
 
 enum OneUICorner {
     /// Cards, grouped-list sections, context-menu previews.

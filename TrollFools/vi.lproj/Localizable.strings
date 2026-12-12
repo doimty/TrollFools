@@ -16,6 +16,10 @@
 /* No comment provided by engineer. */
 "Smart Mode" = "Chế độ thông minh";
 
+"Auto open plug-in target" = "Auto open plug-in target";
+
+"Opening a package that targets one app goes straight to its inject page." = "Opening a package that targets one app goes straight to its inject page.";
+
 /* No comment provided by engineer. */
 "Advanced Settings" = "Cài đặt nâng cao";
 
@@ -324,6 +328,8 @@
 
 /* No comment provided by engineer. */
 "Favorites" = "Yêu thích";
+
+"Plug-in Target Apps" = "Plug-in Target Apps";
 
 /* No comment provided by engineer. */
 "Remove from Favorites" = "Xóa khỏi mục yêu thích";

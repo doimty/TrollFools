@@ -134,18 +134,8 @@ extension InjectorV3 {
         }
         return extractedItems
     }
-}
 
-fileprivate extension InjectorV3 {
-    func extractDebianPackage(at debURL: URL, to targetURL: URL) throws {
-        let fileHandle = try FileHandle(forReadingFrom: debURL)
-        defer {
-            try? fileHandle.close()
-        }
-
-        let archiveData = fileHandle.readDataToEndOfFile()
-        let archiveReader = try ArArchiveReader(archive: [UInt8](archiveData))
-
+    func debianTarData(from archiveReader: ArArchiveReader) throws -> Data {
         var contentData: Data?
         for (header, data) in archiveReader {
             if header.name == "data.tar.gz" {
@@ -180,6 +170,20 @@ fileprivate extension InjectorV3 {
         guard let contentData else {
             throw Error.generic(NSLocalizedString("Unable to locate the data archive in the Debian package.", comment: ""))
         }
+        return contentData
+    }
+}
+
+fileprivate extension InjectorV3 {
+    func extractDebianPackage(at debURL: URL, to targetURL: URL) throws {
+        let fileHandle = try FileHandle(forReadingFrom: debURL)
+        defer {
+            try? fileHandle.close()
+        }
+
+        let archiveData = fileHandle.readDataToEndOfFile()
+        let archiveReader = try ArArchiveReader(archive: [UInt8](archiveData))
+        let contentData = try debianTarData(from: archiveReader)
 
         let tarURL = targetURL.appendingPathComponent("data.tar")
         try contentData.write(to: tarURL)

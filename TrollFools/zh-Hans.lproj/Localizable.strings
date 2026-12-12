@@ -16,6 +16,10 @@
 /* No comment provided by engineer. */
 "Smart Mode" = "智能模式";
 
+"Auto open plug-in target" = "自动打开插件目标应用";
+
+"Opening a package that targets one app goes straight to its inject page." = "打开只针对一个应用的插件包时，直接进入该应用的注入页。";
+
 /* No comment provided by engineer. */
 "Advanced Settings" = "高级选项";
 
@@ -324,6 +328,8 @@
 
 /* No comment provided by engineer. */
 "Favorites" = "收藏";
+
+"Plug-in Target Apps" = "插件目标应用";
 
 /* No comment provided by engineer. */
 "Remove from Favorites" = "取消收藏";
