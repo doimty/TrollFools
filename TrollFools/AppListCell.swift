@@ -443,6 +443,61 @@ private struct ThickMaterialBlur: UIViewRepresentable {
 struct FloatingSearchBar: View {
     @Binding var text: String
     var placeholder: String
+    @State private var handle = FieldHandle()
+
+    private final class FieldHandle {
+        weak var field: UITextField?
+    }
+
+    private struct SearchField: UIViewRepresentable {
+        @Binding var text: String
+        let placeholder: String
+        let handle: FieldHandle
+
+        final class Coordinator: NSObject, UITextFieldDelegate {
+            var text: Binding<String>
+
+            init(text: Binding<String>) {
+                self.text = text
+            }
+
+            @objc func editingChanged(_ field: UITextField) {
+                text.wrappedValue = field.text ?? ""
+            }
+
+            func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+                textField.resignFirstResponder()
+                return true
+            }
+        }
+
+        func makeCoordinator() -> Coordinator {
+            Coordinator(text: $text)
+        }
+
+        func makeUIView(context: Context) -> UITextField {
+            let field = UITextField()
+            field.font = .systemFont(ofSize: 16)
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.returnKeyType = .search
+            field.borderStyle = .none
+            field.clearButtonMode = .never
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            field.delegate = context.coordinator
+            field.addTarget(context.coordinator, action: #selector(Coordinator.editingChanged(_:)), for: .editingChanged)
+            handle.field = field
+            return field
+        }
+
+        func updateUIView(_ uiView: UITextField, context: Context) {
+            context.coordinator.text = $text
+            uiView.placeholder = placeholder
+            if uiView.markedTextRange == nil, uiView.text != text {
+                uiView.text = text
+            }
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -451,25 +506,27 @@ struct FloatingSearchBar: View {
                 .foregroundColor(.secondary)
                 .accessibilityHidden(true)
 
-            TextField(placeholder, text: $text)
-                .font(.system(size: 16))
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
+            SearchField(text: $text, placeholder: placeholder, handle: handle)
+                .frame(maxWidth: .infinity)
 
             if !text.isEmpty {
                 Button {
+                    handle.field?.unmarkText()
+                    handle.field?.text = ""
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
                         .foregroundColor(Color(.tertiaryLabel))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(PlainButtonStyle())
                 .accessibilityLabel(NSLocalizedString("Clear", comment: ""))
             }
         }
         .padding(.leading, 18)
-        .padding(.trailing, 14)
+        .padding(.trailing, text.isEmpty ? 14 : 0)
         .frame(height: 48)
         .background(ThickMaterialBlur().clipShape(Capsule(style: .continuous)))
         .overlay(

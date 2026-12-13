@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.3 Build 271 (2026-12-13)
+
+修复搜索框的清除按钮点了没反应：按钮点击区扩大到 44pt，并在清空前先结束输入法的未上屏文字，第三方中文键盘下也能一次清空。
+
+------
+
+## 4.4.3 Build 271 (2026-12-13) [EN]
+
+Fixed the search bar's clear button not responding: its hit area is now 44pt, and any uncommitted IME text is ended before clearing, so one tap clears the field with third-party Chinese keyboards too.
+
+------
+
 ## 4.4.3 Build 270 (2026-12-12)
 
 修复停在注入完成页时再拷贝一个插件进来，会不停重复注入：现在先关掉当前选择页，再为新文件打开一个新的；同一个注入页无论出现几次只注入一次。
